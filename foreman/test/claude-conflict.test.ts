@@ -62,7 +62,7 @@ function fakeQuery() {
         }
         expect(merged).toBe(false); // it really conflicts
         const mainSrc = execFileSync('git', ['show', `${m![1]}:src/cli.ts`], { cwd, env: gitEnv, encoding: 'utf8' });
-        fs.writeFileSync(cli, addHelp(mainSrc, 'notes stats             show counts'));
+        fs.writeFileSync(cli, addHelp(mainSrc, 'notes stats             show counts')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         execFileSync('git', ['add', 'src/cli.ts'], { cwd, env: gitEnv });
         execFileSync('git', ['commit', '--no-edit', '-q'], { cwd, env: gitEnv });
         conflictGitOk = true;
@@ -75,7 +75,7 @@ function fakeQuery() {
         const s = sid(agent === 'kit' ? '2001' : '3001');
         yield init(s);
         const line = agent === 'kit' ? 'notes export --format md|json  export notes' : 'notes stats             show counts';
-        fs.writeFileSync(cli, addHelp(fs.readFileSync(cli, 'utf8'), line));
+        fs.writeFileSync(cli, addHelp(fs.readFileSync(cli, 'utf8'), line)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         await callTool(opts, 'update_task', { task_id: task, status: 'review', summary: `${agent}: help line added` });
         yield result(s, 'implemented');
         return;
@@ -141,7 +141,7 @@ describe('claude backend: approved merge that conflicts with main', () => {
     const m3 = fm.decisions.open().find((d) => d.kind === 'merge' && d.taskId === 't2')!;
     await fm.answerDecision(m3.id, 'Merge');
     expect(fm.tasks.get('t2')!.status).toBe('done');
-    const cli = fs.readFileSync(path.join(repoPath, 'src', 'cli.ts'), 'utf8');
+    const cli = fs.readFileSync(path.join(repoPath, 'src', 'cli.ts'), 'utf8'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     expect(cli).toContain('notes export --format md|json');
     expect(cli).toContain('notes stats');
     expect(cli).not.toMatch(/^(<<<<<<<|>>>>>>>|=======)/m);

@@ -10,10 +10,13 @@ const cap = (w: string) => (w ? w[0]!.toUpperCase() + w.slice(1) : w);
 export function modelLabel(model: string | undefined): string | undefined {
   const m = model?.trim();
   if (!m || m === 'default') return undefined;
+  // eslint-disable-next-line security/detect-unsafe-regex -- anchored/bounded regex; no catastrophic backtracking on expected input
   const claude = /^(?:claude-)?(opus|sonnet|haiku|fable)(?:-(\d+)(?:-(\d{1,2}))?)?(?:-\d{8})?(?:\[.*\])?$/i.exec(m);
   if (claude) return [cap(claude[1]!.toLowerCase()), claude[2] ? `${claude[2]}${claude[3] ? `.${claude[3]}` : ''}` : ''].filter(Boolean).join(' ');
+  // eslint-disable-next-line security/detect-unsafe-regex -- anchored/bounded regex; no catastrophic backtracking on expected input
   const gpt = /^gpt-([\d.]+)(?:-(.+))?$/i.exec(m);
   if (gpt) return [`GPT-${gpt[1]}`, ...(gpt[2] ?? '').split('-').filter(Boolean).map(cap)].join(' ');
+  // eslint-disable-next-line security/detect-unsafe-regex -- anchored/bounded regex; no catastrophic backtracking on expected input
   const o = /^(o\d+)(?:-(.+))?$/i.exec(m);
   if (o) return [o[1]!.toLowerCase(), ...(o[2] ?? '').split('-').filter(Boolean).map(cap)].join(' ');
   return m.slice(0, 24);

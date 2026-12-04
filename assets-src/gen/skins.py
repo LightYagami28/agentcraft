@@ -27,7 +27,9 @@ def build(ids=None):
     for cid in CAST:
         if ids and cid not in ids:
             continue
-        mod = importlib.import_module(f"chars.{cid}")
+        if cid not in CAST or not cid.replace("_", "").isalpha():
+            raise ValueError(f"unknown skin id: {cid!r}")
+        mod = importlib.import_module(f"chars.{cid}")  # nosemgrep: python.lang.security.audit.non-literal-import.non-literal-import
         sk = mod.build()
         probs = sk.validate()
         if probs:

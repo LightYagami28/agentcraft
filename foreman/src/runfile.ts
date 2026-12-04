@@ -83,7 +83,8 @@ export async function releaseRunFiles(home: string, dataDir: string): Promise<vo
   fs.rmSync(homeRunFile(home), { force: true });
   let next: RunInfo | undefined;
   try {
-    for (const d of fs.readdirSync(home, { withFileTypes: true })) {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
+    for (const d of fs.readdirSync(home, { withFileTypes: true })) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       if (!d.isDirectory()) continue;
       const r = await liveOwner(profileRunFile(path.join(home, d.name)));
       if (r && (!next || r.startedAt < next.startedAt)) next = r;

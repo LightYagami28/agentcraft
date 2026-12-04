@@ -29,6 +29,7 @@ function stripPrefix(p: string): string {
   return u.replace(/^[ab]\//, '');
 }
 
+// eslint-disable-next-line security/detect-unsafe-regex -- anchored/bounded regex; no catastrophic backtracking on expected input
 const HUNK_RE = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/;
 
 export function parseUnifiedDiff(text: string, limits: ParseLimits = {}): ParsedDiff {

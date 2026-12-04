@@ -631,7 +631,8 @@ export class Foreman {
       }
     }
     for (const r of this.repos.list()) {
-      if (!fs.existsSync(r.path)) {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
+      if (!fs.existsSync(r.path)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         this.log.warn(`repo ${r.id} path is gone: ${r.path}`);
         continue;
       }

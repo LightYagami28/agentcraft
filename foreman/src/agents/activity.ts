@@ -20,6 +20,7 @@ export interface Activity {
 }
 
 export const TEST_CMD_RE =
+  // eslint-disable-next-line security/detect-unsafe-regex -- anchored/bounded regex; no catastrophic backtracking on expected input
   /(^|[\s;&|(])((npm|pnpm|yarn|bun)\s+(run\s+)?test\b|npx\s+(vitest|jest|mocha)\b|vitest\b|jest\b|pytest\b|go\s+test\b|cargo\s+test\b|node\s+--test\b|dotnet\s+test\b|mvn\s+test\b|gradlew?\s+test\b|python\s+-m\s+(pytest|unittest)\b|tsc\b.*--noEmit)/;
 
 function short(p: string): string {

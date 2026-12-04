@@ -55,7 +55,7 @@ function fakeQuery(h: Harness) {
         yield init(s);
         yield toolUse(s, 'Edit', { file_path: path.join(opts.cwd!, 'src', 'cli.ts'), old_string: "case 'help':", new_string: "case '--version':" });
         const cli = path.join(opts.cwd!, 'src', 'cli.ts');
-        fs.writeFileSync(cli, fs.readFileSync(cli, 'utf8').replace("      case 'help':", "      case '--version':\n        io.out('pocket-notes 0.2.0');\n        return 0;\n      case 'help':"));
+        fs.writeFileSync(cli, fs.readFileSync(cli, 'utf8').replace("      case 'help':", "      case '--version':\n        io.out('pocket-notes 0.2.0');\n        return 0;\n      case 'help':")); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         yield toolResult(s, 'The file has been updated.');
         // the CLI asks the host before a risky command
         const verdict = await opts.canUseTool!('Bash', { command: 'npm install left-pad' }, { signal: new AbortController().signal, toolUseID: 'x', requestId: 'r' } as never);
@@ -71,7 +71,7 @@ function fakeQuery(h: Harness) {
       if (task && opts.cwd!.includes('juniper-')) {
         const s = sid('3001');
         yield init(s);
-        fs.appendFileSync(path.join(opts.cwd!, 'README.md'), '\n`notes --version` prints the version.\n');
+        fs.appendFileSync(path.join(opts.cwd!, 'README.md'), '\n`notes --version` prints the version.\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         yield toolUse(s, 'Write', { file_path: path.join(opts.cwd!, 'README.md'), content: 'x' });
         yield toolResult(s, 'ok');
         // forgets update_task: the Foreman nudges once, then moves it to review itself
@@ -151,7 +151,7 @@ describe('claude backend orchestration (fake SDK)', () => {
     expect(diff.files.map((f) => f.path)).toEqual(['src/cli.ts']);
     await fm.answerDecision(m1.id, 'Merge');
     expect(fm.tasks.get('t1')!.status).toBe('done');
-    expect(fs.readFileSync(path.join(repoPath, 'src', 'cli.ts'), 'utf8')).toContain("case '--version':");
+    expect(fs.readFileSync(path.join(repoPath, 'src', 'cli.ts'), 'utf8')).toContain("case '--version':"); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
 
     // Juniper starts after the dep merged; forgets update_task -> nudged -> auto review -> merge decision
     await until(() => fm.decisions.open().some((d) => d.kind === 'merge' && d.taskId === 't2'), 60_000);
@@ -171,7 +171,7 @@ describe('claude backend orchestration (fake SDK)', () => {
     expect(kitLog.some((l) => l.includes('Alex denied'))).toBe(true);
     // workers never ran in the user checkout; the lead did (read-only)
     expect(calls.filter((c) => /Your task/.test(c.prompt)).every((c) => c.cwd.includes(path.join('worktrees', 'demo-app')))).toBe(true);
-    expect(fs.realpathSync(calls.find((c) => c.prompt.startsWith('New goal'))!.cwd)).toBe(fs.realpathSync(repoPath));
+    expect(fs.realpathSync(calls.find((c) => c.prompt.startsWith('New goal'))!.cwd)).toBe(fs.realpathSync(repoPath)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
 
     // each agent's CLI env: its own git identity, no signing, git cannot walk up out of its cwd
     const kitTurn = calls.find((c) => /Your task/.test(c.prompt) && c.cwd.includes('kit-'))!;

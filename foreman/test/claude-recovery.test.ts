@@ -66,7 +66,7 @@ function fake(mode: Mode, calls: Call[]) {
       if (mode === 'ask' && p.startsWith('Your task')) {
         await Promise.race([callTool(options, 'ask_user', { question: 'Short or long output?', options: ['Short', 'Long'] }), aborted]);
       }
-      fs.appendFileSync(path.join(options.cwd!, 'README.md'), '\nversion flag\n');
+      fs.appendFileSync(path.join(options.cwd!, 'README.md'), '\nversion flag\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       await callTool(options, 'update_task', { task_id: 't1', status: 'review', summary: 'done' });
       yield result(WORK_S);
     }
@@ -206,9 +206,9 @@ describe('claude backend restart recovery (fake SDK)', () => {
     await h.fm.close();
     // simulate a crash after the turn record was cleared but before its follow-up work ran
     const stateFile = path.join(home, 'claude', 'state.json');
-    const state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as { backend: { claude: { inflight: Record<string, unknown> } }; tasks: Array<{ id: string; status: string }> };
+    const state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as { backend: { claude: { inflight: Record<string, unknown> } }; tasks: Array<{ id: string; status: string }> }; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     delete state.backend.claude.inflight.kit;
-    fs.writeFileSync(stateFile, JSON.stringify(state));
+    fs.writeFileSync(stateFile, JSON.stringify(state)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     expect(state.tasks.find((t) => t.id === 't1')!.status).toBe('doing');
 
     const calls2: Call[] = [];

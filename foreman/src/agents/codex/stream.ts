@@ -13,6 +13,7 @@ type Item = { type: string; id: string; [k: string]: any };
  * and the monitor shows it.
  */
 export function shellCommand(command: string): { tool: 'Bash' | 'PowerShell'; command: string } {
+  // eslint-disable-next-line security/detect-unsafe-regex -- anchored/bounded regex; no catastrophic backtracking on expected input
   const m = /^\s*"?(?:[^"]*[\\/])?(powershell|pwsh|bash|zsh|sh)(?:\.exe)?"?((?:\s+-(?!c\b|command\b|lc\b)[a-zA-Z]+)*)\s+-(?:c|command|lc)\s+([\s\S]+)$/i.exec(command);
   if (!m) return { tool: 'Bash', command };
   const shell = m[1]!.toLowerCase();

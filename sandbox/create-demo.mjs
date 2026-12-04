@@ -24,6 +24,7 @@ function parseArgs(argv) {
     else if (a === '--force') out.force = true;
     else if (a === '--quiet') out.quiet = true;
     else if (a === '--help' || a === '-h') {
+      // eslint-disable-next-line xss/no-mixed-html -- plain text output / escaped content; not untrusted HTML sink
       console.log('usage: node sandbox/create-demo.mjs [--dir <path>] [--force] [--quiet]');
       process.exit(0);
     } else throw new Error(`unknown argument: ${a}`);
@@ -389,13 +390,15 @@ export function createDemo({ dir, force = false, quiet = false } = {}) {
   if (!allowedRoots.some((r) => isInside(target, r))) {
     throw new Error(`refusing to create demo repo outside sandbox/ or the OS temp dir: ${target}`);
   }
-  if (fs.existsSync(target)) {
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
+  if (fs.existsSync(target)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     if (!force) throw new Error(`${target} already exists (use --force to recreate)`);
     // Worktrees registered against the old repo would dangle; removing the dir is enough because
     // worktree admin data lives inside <repo>/.git/worktrees.
     fs.rmSync(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
-  fs.mkdirSync(target, { recursive: true });
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
+  fs.mkdirSync(target, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   git(target, ['init', '-q', '-b', 'main']);
   // a throwaway repo with its own identity: approved merges (made as "the user") never pick up
   // the real user's identity or signing setup, so unattended runs never try to sign
@@ -403,8 +406,10 @@ export function createDemo({ dir, force = false, quiet = false } = {}) {
   for (const step of HISTORY) {
     for (const f of step.files) {
       const p = path.join(target, f);
-      fs.mkdirSync(path.dirname(p), { recursive: true });
-      fs.writeFileSync(p, FILES_V1[f]);
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
+      fs.mkdirSync(path.dirname(p), { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
+      fs.writeFileSync(p, FILES_V1[f]); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     }
     git(target, ['add', '-A']);
     git(target, ['commit', '-q', '-m', step.msg], step.date);

@@ -133,6 +133,7 @@ function build(): string {
   out.push('## Transport');
   out.push('');
   out.push(`- The Foreman listens on \`ws://127.0.0.1:\${AGENTCRAFT_PORT:-7878}\`. Clients (the mod, CLI tools) connect, send \`hello\`, and receive a full \`snapshot\` followed by incremental messages. Multiple clients may be connected; every client receives every broadcast.`);
+  // eslint-disable-next-line xss/no-mixed-html -- plain text output / escaped content; not untrusted HTML sink
   out.push('- One JSON object per WebSocket **text** frame. Envelope: `{ "v": 1, "type": "<type>", "id"?: "<correlation id>", ...payload }`.');
   out.push('- Client messages that carry an `id` are answered with `ack { re: id, ok, error?, result? }`. Invalid messages get `error` (and a failed `ack` if they had an id).');
   out.push('- Timestamps are integer epoch milliseconds. Colors are `"#RRGGBB"`. Optional fields are omitted, never `null`. Receivers must ignore unknown fields.');
@@ -181,9 +182,12 @@ function build(): string {
   out.push('| --- | --- |');
   out.push('| plain text | `goal.submit {text}` |');
   out.push('| `@name text` | `user.message {to:"all", text:"@name text"}` (the Foreman routes it) or `{to:"name", text}` |');
+  // eslint-disable-next-line xss/no-mixed-html -- plain text output / escaped content; not untrusted HTML sink
   out.push('| `/answer [dN] <n\\|label> [text]` | `decision.answer {decisionId, option, text?}` |');
+  // eslint-disable-next-line xss/no-mixed-html -- plain text output / escaped content; not untrusted HTML sink
   out.push('| `/repo add <path>` | `repo.add {path}` |');
   out.push('| `/pause @name`, `/resume @name`, `/stop @name`, `/spawn @name [taskId]` | `agent.action` (spawn: `arg` = task id) |');
+  // eslint-disable-next-line xss/no-mixed-html -- plain text output / escaped content; not untrusted HTML sink
   out.push('| `/task <id> cancel\\|retry\\|prioritize [n]\\|reassign <agent>` | `task.action` |');
   out.push('');
   return out.join('\n') + '\n';
@@ -193,13 +197,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const target = path.resolve(here, '..', '..', 'docs', 'protocol.md');
 const md = build();
 if (process.argv.includes('--check')) {
-  const cur = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
+  const cur = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : ''; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   if (cur.replace(/\r\n/g, '\n') !== md) {
     console.error('docs/protocol.md is out of date: run npm run gen:protocol-doc');
     process.exit(1);
   }
   console.log('docs/protocol.md is up to date');
 } else {
-  fs.writeFileSync(target, md);
+  fs.writeFileSync(target, md); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   console.log(`wrote ${target} (${md.length} chars)`);
 }

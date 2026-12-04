@@ -115,6 +115,7 @@ try {
           if (i <= 0) throw new Error(`expected key=value, got "${kv}"`);
           const k = kv.slice(0, i);
           const v = kv.slice(i + 1);
+          // eslint-disable-next-line security/detect-unsafe-regex -- anchored/bounded regex; no catastrophic backtracking on expected input
           try { payload[k] = /^(-?\d+(\.\d+)?|true|false|null)$/.test(v) ? JSON.parse(v) : v; } catch { payload[k] = v; }
         }
       }

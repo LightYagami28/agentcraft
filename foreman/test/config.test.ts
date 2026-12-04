@@ -31,7 +31,7 @@ describe('loadConfig argument checking', () => {
     const read = (args: string[], env = {}) => loadConfig(['--home', home!, ...args], env).claude.leadReadCommands;
     expect(read(['--lead-read-commands', 'bd show, bd list,'])).toEqual(['bd show', 'bd list']);
     expect(read([], { AGENTCRAFT_LEAD_READ_COMMANDS: 'bd show' })).toEqual(['bd show']);
-    fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ claude: { leadReadCommands: ['bd show'] } }));
+    fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ claude: { leadReadCommands: ['bd show'] } })); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     expect(read([])).toEqual(['bd show']);
   });
 
@@ -72,7 +72,7 @@ describe('user name', () => {
     expect(load(['--user-name', 'Sam']).userName).toBe('Sam');
     home = tempDir();
     expect(loadConfig(['--home', home], { AGENTCRAFT_USER_NAME: 'Robin' }).userName).toBe('Robin');
-    fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ userName: 'Kai' }));
+    fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ userName: 'Kai' })); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     expect(loadConfig(['--home', home], {}).userName).toBe('Kai');
     rmrf(home);
     const d = load([]).userName;

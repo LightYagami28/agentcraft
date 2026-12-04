@@ -746,7 +746,8 @@ export class TeamBackend implements Backend {
     const branchDir = path.posix.dirname(worktree.branch);
     if (branchDir !== '.' && !branchDir.split('/').includes('..')) {
       for (const d of [path.join(verified.commonDir, 'refs', 'heads', ...branchDir.split('/')), path.join(verified.commonDir, 'logs', 'refs', 'heads', ...branchDir.split('/'))]) {
-        fs.mkdirSync(d, { recursive: true });
+        // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
+        fs.mkdirSync(d, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         roots.push(d);
       }
     }

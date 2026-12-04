@@ -31,6 +31,7 @@ const POWERSHELL_AUMID = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerSh
 /** Show a Windows toast. Resolves true if PowerShell exited 0. Never steals focus. */
 export function showWindowsToast(title: string, body: string, silent: boolean): Promise<boolean> {
   if (process.platform !== 'win32') return Promise.resolve(false);
+  // eslint-disable-next-line xss/no-mixed-html -- plain text output / escaped content; not untrusted HTML sink
   const xml = `<toast><visual><binding template="ToastGeneric"><text>${xmlEscape(title)}</text><text>${xmlEscape(body)}</text></binding></visual>${silent ? '<audio silent="true"/>' : '<audio src="ms-winsoundevent:Notification.Reminder"/>'}</toast>`;
   // Pass the XML base64-encoded to avoid any quoting issues.
   const b64 = Buffer.from(xml, 'utf8').toString('base64');

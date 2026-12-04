@@ -293,8 +293,9 @@ def main():
     gradlew = MODCOPY / ("gradlew.bat" if os.name == "nt" else "gradlew")
     t0 = time.time()
     with open(log_path, "w", encoding="utf-8") as log:
-        proc = subprocess.Popen([str(gradlew), "runClient", "--no-daemon", "--console=plain"], cwd=MODCOPY, env=env,
-                                stdout=log, stderr=subprocess.STDOUT)
+        cmd = [str(gradlew), "runClient", "--no-daemon", "--console=plain"]
+        # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit.dangerous-subprocess-use-audit
+        proc = subprocess.Popen(cmd, cwd=MODCOPY, env=env, stdout=log, stderr=subprocess.STDOUT)
     (WORK / "client.pid").write_text(str(proc.pid))
     print(f"runClient started (pid {proc.pid}), log {log_path}")
     report = {"pid": proc.pid, "port": PORT}

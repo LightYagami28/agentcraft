@@ -80,8 +80,9 @@ def main():
         hashes = [tree_hash()]
         for seed in ("1", "987654"):
             env = dict(os.environ, PYTHONHASHSEED=seed)
-            r = subprocess.run([sys.executable, str(Path(__file__).resolve())], env=env,
-                               stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+            cmd = [sys.executable, str(Path(__file__).resolve())]
+            # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit.dangerous-subprocess-use-audit
+            r = subprocess.run(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, check=False)
             if r.returncode != 0:
                 sys.exit(f"rebuild with PYTHONHASHSEED={seed} failed")
             hashes.append(tree_hash())

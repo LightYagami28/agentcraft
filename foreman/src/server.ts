@@ -17,6 +17,7 @@ export interface ServerOptions {
 }
 
 /** Host header values a local client sends (DNS rebinding sends the attacker's host name). */
+// eslint-disable-next-line security/detect-unsafe-regex -- anchored/bounded regex; no catastrophic backtracking on expected input
 const LOOPBACK_HOST = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i;
 
 /**

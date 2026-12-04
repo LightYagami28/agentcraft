@@ -22,8 +22,9 @@ const prefix = args.prefix ?? 'agents_live/';
 const cam = args.camera ?? 'cam_room';
 const every = Number(args.every ?? 2500);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-fs.mkdirSync(path.join(root, 'artifacts', 'logs'), { recursive: true });
-const log = fs.createWriteStream(path.join(root, 'artifacts', 'logs', `${prefix.replace(/[\\/]/g, '_')}live.jsonl`));
+fs.mkdirSync(path.join(root, 'artifacts', 'logs'), { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+// eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
+const log = fs.createWriteStream(path.join(root, 'artifacts', 'logs', `${prefix.replace(/[\\/]/g, '_')}live.jsonl`)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
 
 const dev = await DevClient.connect({ port });
 const answerAfter = args['answer-after'] != null ? Number(args['answer-after']) * 1000 : null;

@@ -343,6 +343,7 @@ Rowan reviews every branch; then it goes to ${userName()} as a merge decision. N
       const pass = await d.runTests('juniper', { taskKey: 't3', worktree: jun });
       if (!pass) throw new Error('sim: t3 tests should pass');
       await d.commit('juniper', 't3', 'notes list --tag and notes tags');
+      // eslint-disable-next-line xss/no-mixed-html -- plain text output / escaped content; not untrusted HTML sink
       d.finishTask('juniper', 't3', '`list --tag <t>` / `-t`, `tags` with counts (most used first), 3 CLI tests.');
       d.act('juniper', 'idle', 'lounge', `${d.task('t3').id} in review`);
       await d.requestMerge('t3', 1, 'juniper-t3: flagValue() helper keeps run() readable; tests cover filter + counts.');

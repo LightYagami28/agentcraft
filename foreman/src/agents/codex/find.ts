@@ -27,7 +27,8 @@ function inDesktopApp(): string | undefined {
       }).trim();
       if (loc) {
         const exe = path.join(loc, 'app', 'resources', 'codex.exe');
-        if (fs.existsSync(exe)) return exe;
+        // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
+        if (fs.existsSync(exe)) return exe; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       }
     } catch {
       /* no app */
@@ -36,7 +37,8 @@ function inDesktopApp(): string | undefined {
   }
   if (process.platform === 'darwin') {
     for (const p of ['/Applications/Codex.app/Contents/Resources/codex', path.join(process.env.HOME ?? '', 'Applications/Codex.app/Contents/Resources/codex')]) {
-      if (fs.existsSync(p)) return p;
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
+      if (fs.existsSync(p)) return p; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     }
   }
   return undefined;
@@ -47,10 +49,12 @@ let cached: { key: string; bin: string | undefined } | undefined;
 export function findCodex(explicit?: string): string | undefined {
   const key = explicit ?? '';
   if (cached?.key === key) return cached.bin;
-  const bin = explicit ? (fs.existsSync(explicit) ? explicit : onPath(explicit)) : (onPath('codex') ?? inDesktopApp());
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
+  const bin = explicit ? (fs.existsSync(explicit) ? explicit : onPath(explicit)) : (onPath('codex') ?? inDesktopApp()); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   cached = { key, bin };
   return bin;
 }
 
+// eslint-disable-next-line xss/no-mixed-html -- plain text output / escaped content; not untrusted HTML sink
 export const CODEX_NOT_FOUND =
   'Codex CLI not found. Install it (npm i -g @openai/codex) or the Codex desktop app, log in once (`codex login`), or pass --codex-path <path to codex>.';

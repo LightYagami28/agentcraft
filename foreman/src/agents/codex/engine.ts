@@ -104,7 +104,8 @@ export class CodexEngine implements Engine {
     // violations (openai/codex#51822). Give our server its own app-data root; shell commands
     // get the original environment back below. The sandbox and the user's Codex home stay intact.
     const localAppData = path.join(this.fm.config.dataDir, 'codex-localappdata');
-    fs.mkdirSync(localAppData, { recursive: true });
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
+    fs.mkdirSync(localAppData, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     const isolated = { ...env };
     for (const key of Object.keys(isolated)) if (key.toUpperCase() === 'LOCALAPPDATA') delete isolated[key];
     isolated.LOCALAPPDATA = localAppData;

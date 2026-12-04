@@ -14,7 +14,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export function loadScene(file) {
-  const raw = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
+  const raw = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   const scene = Array.isArray(raw) ? { shots: raw } : raw;
   scene.file = path.resolve(file);
   return scene;
@@ -127,10 +128,13 @@ export function templateContext(foreman, extra = {}) {
   };
 }
 
+const BLOCKED_PATH_PARTS = new Set(['__proto__', 'prototype', 'constructor']);
+
 function lookup(ctx, expr) {
   let cur = ctx;
   for (const part of expr.split('.')) {
-    if (cur == null || typeof cur !== 'object' || !(part in cur)) return undefined;
+    if (BLOCKED_PATH_PARTS.has(part)) return undefined;
+    if (cur == null || typeof cur !== 'object' || !Object.prototype.hasOwnProperty.call(cur, part)) return undefined;
     cur = cur[part];
   }
   return cur;

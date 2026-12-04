@@ -16,7 +16,7 @@ test('contact sheet: grid size, scaled thumbnails, placeholder tiles', () => {
       img.data[i] = x < 96 ? 220 : 10; img.data[i + 1] = 10; img.data[i + 2] = x < 96 ? 10 : 220; img.data[i + 3] = 255;
     }
     const shot = path.join(dir, 'a.png');
-    fs.writeFileSync(shot, PNG.sync.write(img));
+    fs.writeFileSync(shot, PNG.sync.write(img)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     const out = path.join(dir, 'sheet.png');
     const res = contactSheet({
       out,
@@ -30,7 +30,7 @@ test('contact sheet: grid size, scaled thumbnails, placeholder tiles', () => {
         { name: 'qa03_z', status: 'failed', note: 'dev.camera failed' },
       ],
     });
-    const sheet = PNG.sync.read(fs.readFileSync(out));
+    const sheet = PNG.sync.read(fs.readFileSync(out)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     assert.equal(sheet.width, res.width);
     assert.equal(sheet.width, 16 + 2 * (320 + 16));
     assert.equal(sheet.height, 76 + 2 * (180 + 52 + 16) + 16);

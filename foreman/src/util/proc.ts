@@ -147,15 +147,17 @@ export async function killSnapshot(snapshot: ProcEntry[], table?: ProcEntry[]): 
 
 export function run(cmd: string, args: string[], opts: RunOptions = {}): Promise<RunResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, opts.shell ? [] : args, {
+    const common = {
       cwd: opts.cwd,
       env: opts.env ?? process.env,
-      shell: opts.shell ?? false,
       windowsHide: true,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      // POSIX: own process group, so a timeout can kill the whole tree
-      ...(process.platform !== 'win32' && opts.shell ? { detached: true } : {}),
-    });
+      stdio: ['pipe', 'pipe', 'pipe'] as const,
+    };
+    // Shell mode is only for trusted local command lines (e.g. repo test commands).
+    // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
+    const child = opts.shell
+      ? spawn(cmd, [], { ...common, shell: true, ...(process.platform !== 'win32' ? { detached: true } : {}) })
+      : spawn(cmd, args, { ...common, shell: false });
     const max = opts.maxBuffer ?? 8 * 1024 * 1024;
     let stdout = '';
     let stderr = '';

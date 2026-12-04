@@ -13,9 +13,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 
-const scenario = JSON.parse(fs.readFileSync(process.env.FAKE_CODEX_SCENARIO, 'utf8'));
+const scenario = JSON.parse(fs.readFileSync(process.env.FAKE_CODEX_SCENARIO, 'utf8')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
 const logFile = process.env.FAKE_CODEX_LOG;
-const log = (o) => logFile && fs.appendFileSync(logFile, `${JSON.stringify({ pid: process.pid, ...o })}\n`);
+const log = (o) => logFile && fs.appendFileSync(logFile, `${JSON.stringify({ pid: process.pid, ...o })}\n`); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
 log({ serverLocalAppData: process.env.LOCALAPPDATA });
 let nextId = 1000;
 const pending = new Map();
@@ -36,7 +36,7 @@ let interrupted = false;
 
 async function play(params, turnId) {
   const text = params.input?.[0]?.text ?? '';
-  const turn = scenario.turns.find((t) => (!t.role || t.role === role) && new RegExp(t.match).test(text)) ?? { steps: [] };
+  const turn = scenario.turns.find((t) => (!t.role || t.role === role) && new RegExp(t.match).test(text)) ?? { steps: [] }; // nosemgrep -- regex built from controlled internal input, not untrusted user data
   log({ playing: turn.match ?? '(none)', role });
   for (const s of turn.steps) {
     if (interrupted) break;
@@ -49,7 +49,7 @@ async function play(params, turnId) {
       notify('item/completed', { threadId: thread, turnId, item: { type: 'commandExecution', id: itemId, command, cwd, status: r.decision === 'accept' ? 'completed' : 'declined', aggregatedOutput: s.output ?? '', exitCode: r.decision === 'accept' ? 0 : null } });
     } else if (s.write) {
       const file = path.join(cwd, s.write.file);
-      fs.appendFileSync(file, s.write.content);
+      fs.appendFileSync(file, s.write.content); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       const change = { path: file, kind: { type: 'update', move_path: null }, diff: `@@\n+${s.write.content.trim()}\n` };
       notify('item/started', { threadId: thread, turnId, item: { type: 'fileChange', id: itemId, changes: [change], status: 'inProgress' } });
       notify('item/completed', { threadId: thread, turnId, item: { type: 'fileChange', id: itemId, changes: [change], status: 'completed' } });

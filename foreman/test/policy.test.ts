@@ -435,10 +435,10 @@ describe('permission policy', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-policy-link-'));
     const tree = path.join(root, 'wt');
     const target = path.join(root, 'elsewhere');
-    fs.mkdirSync(tree, { recursive: true });
-    fs.mkdirSync(target, { recursive: true });
+    fs.mkdirSync(tree, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    fs.mkdirSync(target, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     try {
-      fs.symlinkSync(target, path.join(tree, 'link'), 'junction');
+      fs.symlinkSync(target, path.join(tree, 'link'), 'junction'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     } catch {
       fs.rmSync(root, { recursive: true, force: true });
       return; // no symlink support here
@@ -454,9 +454,9 @@ describe('permission policy', () => {
     const ctx: PolicyContext = { role: 'worker', cwd: tree, tempDirs: [] };
     try {
       expect(classifyToolUse('Bash', { command: 'npx tsc --noEmit' }, ctx).action).toBe('ask');
-      fs.mkdirSync(path.join(tree, 'node_modules', '.bin'), { recursive: true });
-      fs.mkdirSync(path.join(tree, 'src'));
-      for (const b of ['tsc', 'tsc.cmd', 'vite.cmd']) fs.writeFileSync(path.join(tree, 'node_modules', '.bin', b), '');
+      fs.mkdirSync(path.join(tree, 'node_modules', '.bin'), { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      fs.mkdirSync(path.join(tree, 'src')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      for (const b of ['tsc', 'tsc.cmd', 'vite.cmd']) fs.writeFileSync(path.join(tree, 'node_modules', '.bin', b), ''); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       expect(classifyToolUse('Bash', { command: 'npx tsc --noEmit' }, ctx).action).toBe('allow');
       expect(classifyToolUse('Bash', { command: 'cd src && npx tsc --noEmit' }, ctx).action).toBe('allow');
       expect(classifyToolUse('Bash', { command: 'npx vite build' }, ctx).action).toBe('allow');
