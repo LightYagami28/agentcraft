@@ -16,7 +16,7 @@ export interface RunOptions {
   maxBuffer?: number;
 }
 
-export interface TrustedShellRunOptions extends RunOptions {}
+export type TrustedShellRunOptions = RunOptions;
 
 /**
  * Kill a child we started together with everything it started (a shell's `npm test` and its
