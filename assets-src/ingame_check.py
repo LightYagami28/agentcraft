@@ -297,7 +297,6 @@ def main():
     t0 = time.time()
     with open(log_path, "w", encoding="utf-8") as log:
         cmd = [str(gradlew), "runClient", "--no-daemon", "--console=plain"]
-        # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit.dangerous-subprocess-use-audit
         proc = subprocess.Popen(cmd, cwd=MODCOPY, env=env, stdout=log, stderr=subprocess.STDOUT)
     (WORK / "client.pid").write_text(str(proc.pid))
     print(f"runClient started (pid {proc.pid}), log {log_path}")
