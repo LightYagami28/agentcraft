@@ -291,6 +291,9 @@ def main():
                AGENTCRAFT_SHOTS_DIR=str(SHOTS), AGENTCRAFT_MUTE="1", AGENTCRAFT_FOCUS="0", AGENTCRAFT_AUTOWORLD="1")
     log_path = LOGS / "ingame_client.log"
     gradlew = MODCOPY / ("gradlew.bat" if os.name == "nt" else "gradlew")
+    # Trust boundary: execute only the Gradle wrapper bundled in the copied module directory.
+    if not gradlew.is_file() or gradlew.resolve().parent != MODCOPY.resolve():
+        raise SystemExit(f"Gradle wrapper not found in expected module directory: {gradlew}")
     t0 = time.time()
     with open(log_path, "w", encoding="utf-8") as log:
         cmd = [str(gradlew), "runClient", "--no-daemon", "--console=plain"]

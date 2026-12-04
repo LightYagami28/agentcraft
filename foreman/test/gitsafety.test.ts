@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { gitSafetyEnv, withGitSafety } from '../src/gitsafety.js';
 import { git, gitOut } from '../src/util/git.js';
-import { runShell } from '../src/util/proc.js';
+import { runTrustedShellCommand } from '../src/util/proc.js';
 import { makeForeman, rmrf, tempDir, type Harness } from './helpers.js';
 
 let root: string;
@@ -13,7 +13,7 @@ let remote: string;
 let work: string;
 
 const refs = async () => (await gitOut(remote, ['for-each-ref', '--format=%(refname)'])).split('\n').filter(Boolean);
-const sh = (cmd: string, env?: NodeJS.ProcessEnv) => runShell(cmd, { cwd: work, env: env ?? withGitSafety(process.env), timeoutMs: 60_000 });
+const sh = (cmd: string, env?: NodeJS.ProcessEnv) => runTrustedShellCommand(cmd, { cwd: work, env: env ?? withGitSafety(process.env), timeoutMs: 60_000 });
 
 beforeAll(async () => {
   root = tempDir('ac-gitsafety-');
@@ -105,13 +105,13 @@ describe('git safety env', () => {
     const inner = path.join(work, 'nested', 'wt');
     fs.mkdirSync(inner, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     const env = withGitSafety(process.env, {}, { ceiling: path.dirname(inner) });
-    const without = await runShell('git rev-parse --show-toplevel', { cwd: inner, env: withGitSafety(process.env), timeoutMs: 30_000 });
+    const without = await runTrustedShellCommand('git rev-parse --show-toplevel', { cwd: inner, env: withGitSafety(process.env), timeoutMs: 30_000 });
     expect(without.code).toBe(0); // control: git finds the enclosing repo
-    const r = await runShell('git rev-parse --show-toplevel', { cwd: inner, env, timeoutMs: 30_000 });
+    const r = await runTrustedShellCommand('git rev-parse --show-toplevel', { cwd: inner, env, timeoutMs: 30_000 });
     expect(r.code).not.toBe(0);
     expect(r.stderr).toMatch(/not a git repository/);
     // the repo itself (its own top level) still works with the ceiling at its parent
-    const own = await runShell('git status --short', { cwd: work, env: withGitSafety(process.env, {}, { ceiling: path.dirname(work) }), timeoutMs: 30_000 });
+    const own = await runTrustedShellCommand('git status --short', { cwd: work, env: withGitSafety(process.env, {}, { ceiling: path.dirname(work) }), timeoutMs: 30_000 });
     expect(own.code, own.stderr).toBe(0);
   });
 
@@ -153,7 +153,7 @@ describe('CI runs with the git safety env', () => {
       "const { spawn } = require('child_process');\nconst c = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { stdio: 'inherit' });\nconsole.log('GRANDCHILD ' + c.pid);\nsetTimeout(() => {}, 120000);\n",
     );
     const t0 = Date.now();
-    const res = await runShell(`node "${script}"`, { cwd: root, timeoutMs: 2000 });
+    const res = await runTrustedShellCommand(`node "${script}"`, { cwd: root, timeoutMs: 2000 });
     expect(res.timedOut).toBe(true);
     expect(Date.now() - t0).toBeLessThan(20_000); // returns: the grandchild no longer holds the pipes
     const pid = Number(/GRANDCHILD (\d+)/.exec(res.stdout)?.[1]);

@@ -22,7 +22,7 @@ import type { CiStatus, Decision, Repo, Worktree } from './protocol.js';
 import { withGitSafety } from './gitsafety.js';
 import { ensureDir, isInsideOrEqual } from './util/fsx.js';
 import { agentGitIdentity, git, gitConfigGet, gitOut, identityEnv, listWorktrees } from './util/git.js';
-import { runShell } from './util/proc.js';
+import { runTrustedShellCommand } from './util/proc.js';
 import { slugify, tailLines } from './util/text.js';
 
 export class RepoError extends Error {
@@ -72,8 +72,8 @@ export function parseTestOutput(text: string): { failures: string[]; summary?: s
   for (const m of text.matchAll(/^not ok \d+ - (.+)$/gm)) failures.push(m[1]!.replace(/\\#/g, '#').replace(/\s+#\s*(TODO|SKIP).*$/i, '').trim());
   if (!failures.length) {
     // eslint-disable-next-line security/detect-unsafe-regex -- anchored line regex, no nested quantifiers
-    for (const m of text.matchAll(/^\s*(?:[xX\u2716\u2718\u00D7]|FAIL)\s+(.+)$/gm)) {
-      const name = m[1]!.replace(/\s+\(\d+(?:\.\d+)?m?s\)$/, '').trim();
+    for (const m of text.matchAll(/^[ \t]*(?:[\u2716\u2718\u00D7]|FAIL)[ \t]+(.+)$/gm)) {
+      const name = m[1]!.replace(/[ \t]+\(\d+(?:\.\d+)?m?s\)$/, '').trim();
       if (!/^failing tests:?$/i.test(name)) failures.push(name);
     }
   }
@@ -744,9 +744,10 @@ export class RepoManager {
     const cmd = command ?? this.detectTestCommand(cwd);
     if (!cmd) return { pass: true, code: 0, command: '(none)', output: 'no test command found', durationMs: 0, failures: [] };
     const t0 = Date.now();
-    // the worktree's test scripts are agent-editable code: run them with git transports disabled
-    // (a `git push` inside a test script fails) and kill the whole process tree on timeout
-    const res = await runShell(cmd, { cwd, timeoutMs, env: withGitSafety(process.env, { CI: '1', FORCE_COLOR: '0', NO_COLOR: '1' }, { ceiling: path.dirname(path.resolve(cwd)) }) });
+    // The worktree's test scripts are agent-editable code: run them with git transports disabled
+    // (a `git push` inside a test script fails) and kill the whole process tree on timeout.
+    // The command line comes from the local repo's own test configuration (trusted local source).
+    const res = await runTrustedShellCommand(cmd, { cwd, timeoutMs, env: withGitSafety(process.env, { CI: '1', FORCE_COLOR: '0', NO_COLOR: '1' }, { ceiling: path.dirname(path.resolve(cwd)) }) });
     const full = `${res.stdout}\n${res.stderr}${res.timedOut ? `\n(timed out after ${Math.round(timeoutMs / 1000)}s; process tree killed)` : ''}`;
     const output = tailLines(full, 40, 3000);
     return { pass: res.code === 0 && !res.timedOut, code: res.code, command: cmd, output, durationMs: Date.now() - t0, ...parseTestOutput(full) };

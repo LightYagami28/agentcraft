@@ -38,7 +38,8 @@ DST_DEFAULT = HERE.parent / "mod" / "src" / "main" / "resources" / "assets"
 
 def digest_bytes(b: bytes) -> str:
     # Non-security content digest for sync/change detection.
-    return hashlib.sha1(b, usedforsecurity=False).hexdigest()  # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
+    kwargs = {"usedforsecurity": False} if sys.version_info >= (3, 9) else {}
+    return hashlib.sha1(b, **kwargs).hexdigest()  # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
 
 
 def is_lang(rel: str) -> bool:

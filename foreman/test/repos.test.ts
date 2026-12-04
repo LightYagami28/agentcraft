@@ -292,6 +292,11 @@ describe('parseTestOutput', () => {
     const out = parseTestOutput('✔ a (0.27ms)\n✖ b (0.08ms)\nℹ tests 2\nℹ suites 0\nℹ pass 1\nℹ fail 1\n\n✖ failing tests:\n\ntest at t.test.mjs:3:1\n✖ b (0.08ms)\n  Error: x\n');
     expect(out).toEqual({ failures: ['b'], summary: 'tests 2, pass 1, fail 1' });
   });
+
+  it('ignores ordinary and newline-heavy output', () => {
+    const out = parseTestOutput('All checks passed\nxerox copy complete\nXenial note\n\n\n\n\n   indented text\nnext line\n');
+    expect(out).toEqual({ failures: [] });
+  });
 });
 
 describe('approved merges are made as the user', () => {

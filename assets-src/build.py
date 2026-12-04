@@ -78,9 +78,13 @@ def main():
         # state carried between builds in one process. Pillow is pinned (requirements.txt) because
         # PNG bytes depend on the Pillow/zlib build.
         hashes = [tree_hash()]
+        script = Path(__file__).resolve()
+        # Trust boundary: re-exec only this local build script under assets-src, never user-controlled input.
+        if HERE.resolve() not in script.parents:
+            sys.exit(f"refusing to execute script outside assets-src: {script}")
         for seed in ("1", "987654"):
             env = dict(os.environ, PYTHONHASHSEED=seed)
-            cmd = [sys.executable, str(Path(__file__).resolve())]
+            cmd = [sys.executable, str(script)]
             # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit.dangerous-subprocess-use-audit
             r = subprocess.run(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, check=False)
             if r.returncode != 0:

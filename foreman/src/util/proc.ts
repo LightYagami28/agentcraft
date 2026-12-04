@@ -13,10 +13,10 @@ export interface RunOptions {
   env?: NodeJS.ProcessEnv;
   input?: string;
   timeoutMs?: number;
-  /** Run through the platform shell (needed for npm/.cmd on Windows). `cmd` is then a full command line. */
-  shell?: boolean;
   maxBuffer?: number;
 }
+
+export interface TrustedShellRunOptions extends RunOptions {}
 
 /**
  * Kill a child we started together with everything it started (a shell's `npm test` and its
@@ -146,18 +146,33 @@ export async function killSnapshot(snapshot: ProcEntry[], table?: ProcEntry[]): 
 }
 
 export function run(cmd: string, args: string[], opts: RunOptions = {}): Promise<RunResult> {
+  return spawnAndCollect(spawn(cmd, args, {
+    cwd: opts.cwd,
+    env: opts.env ?? process.env,
+    windowsHide: true,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    shell: false,
+  }), opts);
+}
+
+/**
+ * Run a trusted local shell command line (for example repo test commands configured by the user).
+ * Not for untrusted input: callers must pass a command line from a trusted local source.
+ */
+export function runTrustedShellCommand(commandLine: string, opts: TrustedShellRunOptions = {}): Promise<RunResult> {
+  const child = spawn(commandLine, {
+    cwd: opts.cwd,
+    env: opts.env ?? process.env,
+    windowsHide: true,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    shell: true,
+    ...(process.platform !== 'win32' ? { detached: true } : {}),
+  });
+  return spawnAndCollect(child, opts);
+}
+
+function spawnAndCollect(child: ChildProcess, opts: RunOptions): Promise<RunResult> {
   return new Promise((resolve, reject) => {
-    const common = {
-      cwd: opts.cwd,
-      env: opts.env ?? process.env,
-      windowsHide: true,
-      stdio: ['pipe', 'pipe', 'pipe'] as const,
-    };
-    // Shell mode is only for trusted local command lines (e.g. repo test commands).
-    // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
-    const child = opts.shell
-      ? spawn(cmd, [], { ...common, shell: true, ...(process.platform !== 'win32' ? { detached: true } : {}) })
-      : spawn(cmd, args, { ...common, shell: false });
     const max = opts.maxBuffer ?? 8 * 1024 * 1024;
     let stdout = '';
     let stderr = '';
@@ -188,9 +203,4 @@ export function run(cmd: string, args: string[], opts: RunOptions = {}): Promise
     if (opts.input !== undefined) child.stdin!.end(opts.input);
     else child.stdin!.end();
   });
-}
-
-/** Run a shell command line (used for repo test commands like `npm test`). */
-export function runShell(commandLine: string, opts: Omit<RunOptions, 'shell'> = {}): Promise<RunResult> {
-  return run(commandLine, [], { ...opts, shell: true });
 }
