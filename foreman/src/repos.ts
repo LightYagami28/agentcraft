@@ -22,7 +22,7 @@ import type { CiStatus, Decision, Repo, Worktree } from './protocol.js';
 import { withGitSafety } from './gitsafety.js';
 import { ensureDir, isInsideOrEqual } from './util/fsx.js';
 import { agentGitIdentity, git, gitConfigGet, gitOut, identityEnv, listWorktrees } from './util/git.js';
-import { runTrustedShellCommand } from './util/proc.js';
+import { runTrustedRepoTestCommand } from './util/proc.js';
 import { slugify, tailLines } from './util/text.js';
 
 export class RepoError extends Error {
@@ -749,7 +749,7 @@ export class RepoManager {
     // The worktree's test scripts are agent-editable code: run them with git transports disabled
     // (a `git push` inside a test script fails) and kill the whole process tree on timeout.
     // The command line comes from the local repo's own test configuration (trusted local source).
-    const res = await runTrustedShellCommand(cmd, { cwd, timeoutMs, env: withGitSafety(process.env, { CI: '1', FORCE_COLOR: '0', NO_COLOR: '1' }, { ceiling: path.dirname(path.resolve(cwd)) }) });
+    const res = await runTrustedRepoTestCommand(cmd, { cwd, timeoutMs, env: withGitSafety(process.env, { CI: '1', FORCE_COLOR: '0', NO_COLOR: '1' }, { ceiling: path.dirname(path.resolve(cwd)) }) });
     const full = `${res.stdout}\n${res.stderr}${res.timedOut ? `\n(timed out after ${Math.round(timeoutMs / 1000)}s; process tree killed)` : ''}`;
     const output = tailLines(full, 40, 3000);
     return { pass: res.code === 0 && !res.timedOut, code: res.code, command: cmd, output, durationMs: Date.now() - t0, ...parseTestOutput(full) };

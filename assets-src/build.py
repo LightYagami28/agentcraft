@@ -47,8 +47,10 @@ def build_assets():
     ui_style.build()
     # ship the palette + cast so the mod can read colours at runtime
     import json
-    write_json(OUT / "palette.json", json.load(open(ROOT / "palette.json", encoding="utf-8")))
-    write_json(OUT / "cast.json", json.load(open(ROOT / "cast.json", encoding="utf-8")))
+    with open(ROOT / "palette.json", encoding="utf-8") as fh:
+        write_json(OUT / "palette.json", json.load(fh))
+    with open(ROOT / "cast.json", encoding="utf-8") as fh:
+        write_json(OUT / "cast.json", json.load(fh))
     n = sum(1 for p in OUT.rglob("*") if p.is_file())
     import validate
     if not validate.main():
@@ -85,7 +87,7 @@ def main():
         for seed in ("1", "987654"):
             env = dict(os.environ, PYTHONHASHSEED=seed)
             cmd = [sys.executable, str(script)]
-                r = subprocess.run(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, check=False)
+            r = subprocess.run(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, check=False)
             if r.returncode != 0:
                 sys.exit(f"rebuild with PYTHONHASHSEED={seed} failed")
             hashes.append(tree_hash())

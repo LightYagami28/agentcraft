@@ -292,11 +292,13 @@ def main():
     log_path = LOGS / "ingame_client.log"
     gradlew = MODCOPY / ("gradlew.bat" if os.name == "nt" else "gradlew")
     # Trust boundary: execute only the Gradle wrapper bundled in the copied module directory.
-    if not gradlew.is_file() or gradlew.resolve().parent != MODCOPY.resolve():
+    gradlew_resolved = gradlew.resolve()
+    if not gradlew.is_file() or gradlew_resolved.parent != MODCOPY.resolve():
         raise SystemExit(f"Gradle wrapper not found in expected module directory: {gradlew}")
     t0 = time.time()
     with open(log_path, "w", encoding="utf-8") as log:
-        cmd = [str(gradlew), "runClient", "--no-daemon", "--console=plain"]
+        cmd = [str(gradlew_resolved), "runClient", "--no-daemon", "--console=plain"]
+        # gradlew_resolved was validated above to exist inside MODCOPY.
         proc = subprocess.Popen(cmd, cwd=MODCOPY, env=env, stdout=log, stderr=subprocess.STDOUT)
     (WORK / "client.pid").write_text(str(proc.pid))
     print(f"runClient started (pid {proc.pid}), log {log_path}")
