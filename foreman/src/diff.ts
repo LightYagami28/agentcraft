@@ -29,7 +29,32 @@ function stripPrefix(p: string): string {
   return u.replace(/^[ab]\//, '');
 }
 
-const HUNK_RE = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/;
+/** Parse `-a[,b]` at the start of a hunk range (b defaults to 1). */
+function parseRange(text: string): { start: number; lines: number } | undefined {
+  const comma = text.indexOf(',');
+  const start = comma < 0 ? text : text.slice(0, comma);
+  if (!/^\d+$/.test(start)) return undefined;
+  let lines = 1;
+  if (comma >= 0) {
+    const count = text.slice(comma + 1);
+    if (!/^\d+$/.test(count)) return undefined;
+    lines = Number(count);
+  }
+  return { start: Number(start), lines };
+}
+
+/** `@@ -a[,b] +c[,d] @@rest` -> its four numbers; undefined for any other line. */
+function parseHunkHeader(line: string): { oldStart: number; oldLines: number; newStart: number; newLines: number } | undefined {
+  if (!line.startsWith('@@ -')) return undefined;
+  const plus = line.indexOf(' +', 3);
+  if (plus < 0) return undefined;
+  const end = line.indexOf(' @@', plus + 2);
+  if (end < 0) return undefined;
+  const oldRange = parseRange(line.slice(4, plus));
+  const newRange = parseRange(line.slice(plus + 2, end));
+  if (!oldRange || !newRange) return undefined;
+  return { oldStart: oldRange.start, oldLines: oldRange.lines, newStart: newRange.start, newLines: newRange.lines };
+}
 
 export function parseUnifiedDiff(text: string, limits: ParseLimits = {}): ParsedDiff {
   const maxPerFile = limits.maxLinesPerFile ?? 600;
@@ -103,15 +128,13 @@ export function parseUnifiedDiff(text: string, limits: ParseLimits = {}): Parsed
       const p = stripPrefix(line.slice(4));
       if (p !== '/dev/null') file.path = p;
     } else {
-      const hm = HUNK_RE.exec(line);
+      const hm = parseHunkHeader(line);
       if (hm) {
-        oldNo = Number(hm[1]);
-        newNo = Number(hm[3]);
-        const oldLines = hm[2] === undefined ? 1 : Number(hm[2]);
-        const newLines = hm[4] === undefined ? 1 : Number(hm[4]);
-        remOld = oldLines;
-        remNew = newLines;
-        hunk = { header: line, oldStart: oldNo, oldLines, newStart: newNo, newLines, lines: [] };
+        oldNo = hm.oldStart;
+        newNo = hm.newStart;
+        remOld = hm.oldLines;
+        remNew = hm.newLines;
+        hunk = { header: line, oldStart: oldNo, oldLines: hm.oldLines, newStart: newNo, newLines: hm.newLines, lines: [] };
         file.hunks.push(hunk);
       }
     }

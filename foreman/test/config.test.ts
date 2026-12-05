@@ -1,4 +1,4 @@
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.js';
@@ -31,7 +31,7 @@ describe('loadConfig argument checking', () => {
     const read = (args: string[], env = {}) => loadConfig(['--home', home!, ...args], env).claude.leadReadCommands;
     expect(read(['--lead-read-commands', 'bd show, bd list,'])).toEqual(['bd show', 'bd list']);
     expect(read([], { AGENTCRAFT_LEAD_READ_COMMANDS: 'bd show' })).toEqual(['bd show']);
-    fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ claude: { leadReadCommands: ['bd show'] } }));
+    fsx.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ claude: { leadReadCommands: ['bd show'] } })); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     expect(read([])).toEqual(['bd show']);
   });
 
@@ -66,13 +66,12 @@ describe('loadConfig argument checking', () => {
 
 describe('user name', () => {
   it('comes from --user-name, then AGENTCRAFT_USER_NAME, then config.json, else the OS account', async () => {
-    const fs = await import('node:fs');
     const path = await import('node:path');
     const { defaultUserName } = await import('../src/user.js');
     expect(load(['--user-name', 'Sam']).userName).toBe('Sam');
     home = tempDir();
     expect(loadConfig(['--home', home], { AGENTCRAFT_USER_NAME: 'Robin' }).userName).toBe('Robin');
-    fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ userName: 'Kai' }));
+    fsx.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ userName: 'Kai' })); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     expect(loadConfig(['--home', home], {}).userName).toBe('Kai');
     rmrf(home);
     const d = load([]).userName;

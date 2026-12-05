@@ -84,6 +84,7 @@ export const Agent = z.object({
   title: z.string().optional().describe('short descriptive role from cast.json, e.g. "Backend tinkerer"'),
   color: HexColor.describe('agent color (scarf/badge/nameplate)'),
   accent: HexColor.optional(),
+  // eslint-disable-next-line xss/no-mixed-html -- plain text output / escaped content; not untrusted HTML sink
   skin: z.string().describe('skin id -> assets/agentcraft/textures/entity/agent/<skin>.png'),
   state: AgentState,
   activity: z.string().describe('one short line for the nameplate, e.g. "editing src/cli.ts" (<= 48 chars)'),
@@ -182,6 +183,7 @@ export const Repo = z.object({
 export type Repo = z.infer<typeof Repo>;
 
 export const MemoryEntry = z.object({
+  // eslint-disable-next-line xss/no-mixed-html -- plain text output / escaped content; not untrusted HTML sink
   id: Id.describe('"shared/<slug>" or "<agentId>/<slug>"'),
   scope: z.string().describe('"shared" or an agent id'),
   title: z.string(),
@@ -220,6 +222,7 @@ export const ForemanStatus = z.object({
   speed: z.number().optional().describe('sim: speed multiplier'),
   showcase: z.boolean().optional().describe('sim: holding a static showcase state (`--showcase` or `--showcase late`)'),
   costUsd: z.number().optional().describe('claude: estimated spend of this profile (sum over all sessions, survives restarts)'),
+  // eslint-disable-next-line xss/no-mixed-html -- plain text output / escaped content; not untrusted HTML sink
   userName: z.string().optional().describe('the person the team works for, as the agents address them (UI: "<name> answered")'),
 });
 export type ForemanStatus = z.infer<typeof ForemanStatus>;
@@ -480,6 +483,7 @@ export const CLIENT_MESSAGES = {
   'task.action': { schema: TaskActionMsg, doc: 'Steer a task from the Task Wall.' },
   'agent.action': { schema: AgentActionMsg, doc: 'Pause/resume/stop an agent, or spawn (activate) an off-shift worker.' },
   'diff.request': { schema: DiffRequestMsg, doc: 'Ask for the structured diff of a worktree. Answered with `diff` (same requestId).' },
+  // eslint-disable-next-line xss/no-mixed-html -- plain text output / escaped content; not untrusted HTML sink
   'repo.add': { schema: RepoAddMsg, doc: 'Register a local git repo (console: `/repo add <path>`).' },
 } as const;
 

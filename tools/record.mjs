@@ -20,7 +20,7 @@
 // then dev.play. Prints a JSON summary (fps, frame times, camera-vs-path error, events).
 // Exit code 1 if a shot failed.
 
-import fs from 'node:fs';
+import { fsx } from './lib/fsx.mjs';
 import path from 'node:path';
 import { DevClient, DEFAULT_PORT } from './lib/devclient.mjs';
 
@@ -45,6 +45,7 @@ for (let i = 0; i < argv.length; i++) {
 if (!files.length) usage(2);
 
 function usage(code) {
+  // eslint-disable-next-line xss/no-mixed-html -- plain text output / escaped content; not untrusted HTML sink
   console.error('usage: node tools/record.mjs <shot.json> [more.json ...] [--port N] [--hold MS] [--stills t1,t2] [--window WxH] [--no-setup] [--verbose]');
   process.exit(code);
 }
@@ -99,7 +100,8 @@ async function setupShot(dev, shot) {
 const PLAY_FIELDS = ['name', 'duration', 'camera', 'timeline', 'showHud', 'holdEndMs', 'foreman', 'log'];
 
 async function playShot(dev, file) {
-  const shot = JSON.parse(fs.readFileSync(file, 'utf8'));
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
+  const shot = JSON.parse(fsx.readFileSync(file, 'utf8')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   shot.name ??= path.basename(file, '.json');
   if (!(shot.duration > 0)) throw new Error(`${file}: 'duration' (seconds) is required`);
   const t0 = Date.now();

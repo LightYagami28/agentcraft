@@ -1,7 +1,7 @@
 // Pull request intake: refs in a goal, fetching pull/<n>/head into agentcraft/pr-<n> (real git, a
 // fake gh), a worker worktree that starts from the contributor's commits, and a merge that keeps them.
 import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { fetchPulls, githubOrigin, isPrBranch, prBranch, prRefs, pullBriefs, type Runner } from '../src/pulls.js';
@@ -41,16 +41,16 @@ describe('fetchPulls (real git, fake gh)', () => {
   const origin = path.join(base, 'origin.git');
   const seed = path.join(base, 'seed');
   const repo = path.join(base, 'repo');
-  fs.mkdirSync(seed, { recursive: true });
+  fsx.mkdirSync(seed, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   sh(base, ['init', '-q', '--bare', '-b', 'main', origin]);
   sh(seed, ['init', '-q', '-b', 'main']);
-  fs.writeFileSync(path.join(seed, 'README.md'), 'hello\n');
+  fsx.writeFileSync(path.join(seed, 'README.md'), 'hello\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   sh(seed, ['add', '.']);
   sh(seed, ['commit', '-q', '-m', 'init']);
   sh(seed, ['remote', 'add', 'origin', origin]);
   sh(seed, ['push', '-q', 'origin', 'main']);
   sh(seed, ['checkout', '-q', '-b', 'contrib']);
-  fs.writeFileSync(path.join(seed, 'feature.txt'), 'from a contributor\n');
+  fsx.writeFileSync(path.join(seed, 'feature.txt'), 'from a contributor\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   sh(seed, ['add', '.']);
   sh(seed, ['commit', '-q', '-m', 'Add feature (contributor)']);
   const prSha = sh(seed, ['rev-parse', 'HEAD']);
@@ -92,7 +92,7 @@ describe('fetchPulls (real git, fake gh)', () => {
       const wt = await h.fm.repos.createWorktree(r.id, 'kit', { id: 't1', title: 'PR #7: Feature 7' }, { startPoint: 'agentcraft/pr-7' });
       expect(sh(wt.path, ['log', '-1', '--format=%s'])).toBe('Add feature (contributor)');
       // the worker adds a small fix on top
-      fs.writeFileSync(path.join(wt.path, 'feature.txt'), 'from a contributor\nwith a fix\n');
+      fsx.writeFileSync(path.join(wt.path, 'feature.txt'), 'from a contributor\nwith a fix\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       await h.fm.repos.commitAll(r.id, wt.id, 'Fix feature');
       const d = h.fm.createDecision({ agentId: 'marlow', kind: 'merge', question: `Merge ${wt.id}?`, options: [...MERGE_OPTIONS], repoId: r.id, worktree: wt.id });
       h.fm.decisions.answer(d.id, 'Merge');

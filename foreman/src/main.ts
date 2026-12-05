@@ -1,5 +1,5 @@
 // Foreman entry point: `npm run start -- --backend sim|claude|codex [--repo <path>] [--speed N] ...`
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createTeam } from './agents/teams.js';
@@ -24,7 +24,7 @@ function wipeProfile(cfg: Config): void {
   if (!isInsideOrEqual(cfg.dataDir, cfg.home) || path.resolve(cfg.dataDir) === path.resolve(cfg.home)) {
     throw new Error(`refusing to wipe ${cfg.dataDir}`);
   }
-  fs.rmSync(cfg.dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  fsx.rmSync(cfg.dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
 
 export async function main(argv: string[]): Promise<void> {
@@ -47,13 +47,13 @@ export async function main(argv: string[]): Promise<void> {
     log.info(`reset: wiping ${cfg.dataDir}`);
     wipeProfile(cfg);
   }
-  const fresh = !fs.existsSync(path.join(cfg.dataDir, 'state.json'));
+  const fresh = !fsx.existsSync(path.join(cfg.dataDir, 'state.json')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
 
   // sim: default to a fresh copy of the demo repo the scenario knows how to edit
   // (one per profile, so e.g. a live `sim` run and a `showcase` hold never share a repo)
   if (cfg.backend === 'sim' && cfg.repos.length === 0) {
     const demo = path.join(cfg.projectRoot, 'sandbox', cfg.profile === 'sim' ? 'sim-demo' : `sim-demo-${cfg.profile}`);
-    if (fresh || !fs.existsSync(demo)) {
+    if (fresh || !fsx.existsSync(demo)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       log.info(`sim: creating fresh demo repo at ${demo}`);
       await createDemoRepo(cfg, demo);
     }

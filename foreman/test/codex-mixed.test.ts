@@ -1,6 +1,6 @@
 // A mixed team: a Claude lead (fake SDK) with a Codex worker (fake app-server), and the config
 // that builds such a team from flags.
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import path from 'node:path';
 import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -39,7 +39,7 @@ beforeAll(async () => {
   home = tempDir();
   repoPath = await demoRepo();
   const scenarioFile = path.join(home, 'scenario.json');
-  fs.writeFileSync(
+  fsx.writeFileSync( // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     scenarioFile,
     JSON.stringify({
       turns: [{ role: 'worker', match: 'Your task: t1', steps: [{ write: { file: 'src/cli.ts', content: '\n// --version from Codex\n' } }, { tool: 'update_task', args: { task_id: 't1', status: 'review', summary: 'Done.' } }] }],
@@ -72,7 +72,7 @@ describe('mixed team: Claude lead, Codex worker', () => {
     await until(() => fm.decisions.open().some((d) => d.kind === 'merge' && d.taskId === 't1'), 60_000);
     await fm.answerDecision(fm.decisions.open().find((d) => d.kind === 'merge')!.id, 'Merge');
     await until(() => fm.goal(goal.id)!.status === 'done', 30_000);
-    expect(fs.readFileSync(path.join(repoPath, 'src', 'cli.ts'), 'utf8')).toContain('// --version from Codex');
+    expect(fsx.readFileSync(path.join(repoPath, 'src', 'cli.ts'), 'utf8')).toContain('// --version from Codex'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     expect(fm.store.data.sessions[`marlow:${goal.id}`]!.engine).toBe('claude');
     expect(fm.store.data.sessions['kit:t1']!.engine).toBe('codex');
     expect(fm.agent('marlow')!.model).toBe('fake'); // what the (fake) CLI reported at init

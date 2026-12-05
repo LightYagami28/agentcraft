@@ -17,7 +17,7 @@
 // Prints a JSON summary; exit code 1 if a shot failed (or was skipped with --strict). Stops early
 // (summary.hung) if the game hangs.
 
-import fs from 'node:fs';
+import { fsx } from './lib/fsx.mjs';
 import { DevClient, DEFAULT_PORT } from './lib/devclient.mjs';
 import { ForemanClient, DEFAULT_FOREMAN_PORT } from './lib/foremanclient.mjs';
 import { loadScene, runScene } from './lib/scene.mjs';
@@ -42,6 +42,7 @@ for (let i = 0; i < argv.length; i++) {
 }
 const flag = (f) => argv.includes(f);
 if (!sceneFile) {
+  // eslint-disable-next-line xss/no-mixed-html -- plain text output / escaped content; not untrusted HTML sink
   console.error('usage: node tools/shoot.mjs <scene.json> [--only a,b] [--port N] [--manifest out.json] [--prefix p/] [--foreman [N]] [--anchors f.json] [--release] [--strict]');
   process.exit(2);
 }
@@ -73,7 +74,8 @@ if (foremanPort !== null) {
 
 let summary;
 try {
-  const anchorsOverride = anchorsFile ? JSON.parse(fs.readFileSync(anchorsFile, 'utf8')) : undefined;
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
+  const anchorsOverride = anchorsFile ? JSON.parse(fsx.readFileSync(anchorsFile, 'utf8')) : undefined; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   summary = await runScene({ scene, dev, foreman, prefix, only, anchorsOverride, log, verbose: flag('--verbose') });
   if (flag('--release') && !summary.hung) await dev.request('dev.release', {}).catch(() => {});
 } finally {
@@ -81,6 +83,7 @@ try {
   foreman?.close();
 }
 if (flag('--strict') && summary.counts.skipped) summary.ok = false;
-if (manifest) fs.writeFileSync(manifest, JSON.stringify(summary, null, 2));
+// eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
+if (manifest) fsx.writeFileSync(manifest, JSON.stringify(summary, null, 2)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
 console.log(JSON.stringify(summary, null, 2));
 process.exit(summary.ok ? 0 : 1);

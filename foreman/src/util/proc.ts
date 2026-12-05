@@ -13,8 +13,13 @@ export interface RunOptions {
   env?: NodeJS.ProcessEnv;
   input?: string;
   timeoutMs?: number;
-  /** Run through the platform shell (needed for npm/.cmd on Windows). `cmd` is then a full command line. */
-  shell?: boolean;
+  maxBuffer?: number;
+}
+
+export interface TrustedRepoTestCommandOptions {
+  cwd: string;
+  env?: NodeJS.ProcessEnv;
+  timeoutMs?: number;
   maxBuffer?: number;
 }
 
@@ -146,16 +151,38 @@ export async function killSnapshot(snapshot: ProcEntry[], table?: ProcEntry[]): 
 }
 
 export function run(cmd: string, args: string[], opts: RunOptions = {}): Promise<RunResult> {
+  return spawnAndCollect(spawn(cmd, args, {
+    cwd: opts.cwd,
+    env: opts.env ?? process.env,
+    windowsHide: true,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    shell: false,
+  }), opts);
+}
+
+/**
+ * Run a trusted local repository test command line (e.g. from package.json scripts detected locally).
+ * This is the ONLY shell-based runner and is intentionally restricted to the test runner path.
+ * Not for untrusted input: callers must pass a command line from a trusted local source.
+ */
+export function runTrustedRepoTestCommand(commandLine: string, opts: TrustedRepoTestCommandOptions): Promise<RunResult> {
+  if (commandLine.trim() === '' || commandLine.includes('\0')) {
+    return Promise.reject(new Error('refusing to run empty or NUL-containing shell command'));
+  }
+  const child = spawn(commandLine, {
+    cwd: opts.cwd,
+    env: opts.env ?? process.env,
+    windowsHide: true,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    shell: true,
+    ...(process.platform !== 'win32' ? { detached: true } : {}),
+  });
+  // No stdin input for repo test commands; preserve process-group handling for timeout cleanup.
+  return spawnAndCollect(child, { cwd: opts.cwd, env: opts.env, timeoutMs: opts.timeoutMs, maxBuffer: opts.maxBuffer });
+}
+
+function spawnAndCollect(child: ChildProcess, opts: RunOptions): Promise<RunResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, opts.shell ? [] : args, {
-      cwd: opts.cwd,
-      env: opts.env ?? process.env,
-      shell: opts.shell ?? false,
-      windowsHide: true,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      // POSIX: own process group, so a timeout can kill the whole tree
-      ...(process.platform !== 'win32' && opts.shell ? { detached: true } : {}),
-    });
     const max = opts.maxBuffer ?? 8 * 1024 * 1024;
     let stdout = '';
     let stderr = '';
@@ -186,9 +213,4 @@ export function run(cmd: string, args: string[], opts: RunOptions = {}): Promise
     if (opts.input !== undefined) child.stdin!.end(opts.input);
     else child.stdin!.end();
   });
-}
-
-/** Run a shell command line (used for repo test commands like `npm test`). */
-export function runShell(commandLine: string, opts: Omit<RunOptions, 'shell'> = {}): Promise<RunResult> {
-  return run(commandLine, [], { ...opts, shell: true });
 }

@@ -24,10 +24,16 @@ CAST = ["marlow", "juniper", "kit", "wren", "rowan", "tove"]
 def build(ids=None):
     out = OUT / "textures" / "entity" / "agent"
     results = {}
-    for cid in CAST:
-        if ids and cid not in ids:
-            continue
-        mod = importlib.import_module(f"chars.{cid}")
+    if ids is None:
+        requested = list(CAST)
+    else:
+        requested_ids = list(ids)
+        unknown = [cid for cid in requested_ids if cid not in CAST]
+        if unknown:
+            raise ValueError(f"unknown skin id(s): {', '.join(repr(cid) for cid in unknown)}")
+        requested = [cid for cid in CAST if cid in set(requested_ids)]
+    for cid in requested:
+        mod = importlib.import_module(f"chars.{cid}")  # nosemgrep: python.lang.security.audit.non-literal-import.non-literal-import
         sk = mod.build()
         probs = sk.validate()
         if probs:

@@ -47,8 +47,10 @@ def build_assets():
     ui_style.build()
     # ship the palette + cast so the mod can read colours at runtime
     import json
-    write_json(OUT / "palette.json", json.load(open(ROOT / "palette.json", encoding="utf-8")))
-    write_json(OUT / "cast.json", json.load(open(ROOT / "cast.json", encoding="utf-8")))
+    with open(ROOT / "palette.json", encoding="utf-8") as fh:
+        write_json(OUT / "palette.json", json.load(fh))
+    with open(ROOT / "cast.json", encoding="utf-8") as fh:
+        write_json(OUT / "cast.json", json.load(fh))
     n = sum(1 for p in OUT.rglob("*") if p.is_file())
     import validate
     if not validate.main():
@@ -78,10 +80,14 @@ def main():
         # state carried between builds in one process. Pillow is pinned (requirements.txt) because
         # PNG bytes depend on the Pillow/zlib build.
         hashes = [tree_hash()]
+        script = Path(__file__).resolve()
+        # Trust boundary: re-exec only this local build script under assets-src, never user-controlled input.
+        if HERE.resolve() not in script.parents:
+            sys.exit(f"refusing to execute script outside assets-src: {script}")
         for seed in ("1", "987654"):
             env = dict(os.environ, PYTHONHASHSEED=seed)
-            r = subprocess.run([sys.executable, str(Path(__file__).resolve())], env=env,
-                               stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+            cmd = [sys.executable, str(script)]
+            r = subprocess.run(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, check=False)
             if r.returncode != 0:
                 sys.exit(f"rebuild with PYTHONHASHSEED={seed} failed")
             hashes.append(tree_hash())

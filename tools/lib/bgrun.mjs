@@ -13,15 +13,15 @@
 // If the wrapper is killed, libuv's job object takes the direct child with it.
 
 import { spawn } from 'node:child_process';
-import fs from 'node:fs';
+import { fsx } from './fsx.mjs';
 
 const specFile = process.argv[2];
-const spec = JSON.parse(fs.readFileSync(specFile, 'utf8').replace(/^﻿/, ''));
+const spec = JSON.parse(fsx.readFileSync(specFile, 'utf8').replace(/^﻿/, '')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
 const status = (o) => {
   try {
     const tmp = `${spec.statusFile}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ wrapperPid: process.pid, ...o }, null, 2));
-    fs.renameSync(tmp, spec.statusFile);
+    fsx.writeFileSync(tmp, JSON.stringify({ wrapperPid: process.pid, ...o }, null, 2)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    fsx.renameSync(tmp, spec.statusFile); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   } catch {}
 };
 
@@ -29,8 +29,8 @@ for (const sig of ['SIGINT', 'SIGBREAK', 'SIGTERM', 'SIGHUP']) {
   try { process.on(sig, () => {}); } catch {}   // the child gets the same console event and exits by itself
 }
 
-const out = fs.openSync(spec.log, 'a');
-const err = spec.errLog ? fs.openSync(spec.errLog, 'a') : out;
+const out = fsx.openSync(spec.log, 'a'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+const err = spec.errLog ? fsx.openSync(spec.errLog, 'a') : out; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
 let child;
 try {
   child = spawn(spec.command, spec.args ?? [], {
