@@ -75,7 +75,7 @@ export function parseTestOutput(text: string): { failures: string[]; summary?: s
   }
   if (!failures.length) {
     for (const m of text.matchAll(/^[ \t]*(?:[\u2716\u2718\u00D7]|FAIL)[ \t]+(.+)$/gm)) {
-      const name = m[1]!.replace(/[ \t]+\(\d+(?:\.\d+)?m?s\)$/, '').trim();
+      const name = m[1]?.replace(/[ \t]+\(\d+(?:\.\d+)?m?s\)$/, '').trim();
       if (name && !/^failing tests:?$/i.test(name)) failures.push(name);
     }
   }
