@@ -25,7 +25,7 @@ function claudeLabel(model: string): string | undefined {
     major = tokens[1]!;
   } else if (tokens.length === 3 && digits(tokens[1]!) && digits(tokens[2]!)) {
     major = tokens[1]!;
-    if (tokens[2]!.length <= 2) minor = tokens[2]!;
+    if (tokens[2]?.length <= 2) minor = tokens[2]!;
     else if (tokens[2]!.length !== 8) return undefined;
   } else if (tokens.length === 4 && digits(tokens[1]!) && digits(tokens[2]!) && digits(tokens[3]!)) {
     if (tokens[2]!.length > 2 || tokens[3]!.length !== 8) return undefined;
