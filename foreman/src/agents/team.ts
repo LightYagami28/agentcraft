@@ -20,7 +20,7 @@
 // the worktree busy on Windows and could still write to it) - and the old worktree's work is
 // committed on its branch. The next worker's worktree then starts from that branch.
 import type { ChildProcess } from 'node:child_process';
-import { fsx } from '../src/util/fsx.js';
+import { fsx } from '../util/fsx.js';
 import os from 'node:os';
 import path from 'node:path';
 import type { ClaudeConfig } from '../config.js';

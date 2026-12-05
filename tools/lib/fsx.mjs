@@ -5,6 +5,7 @@
 import nodeFs from 'node:fs';
 
 export const fsx = Object.freeze({
+  appendFileSync: nodeFs.appendFileSync,
   closeSync: nodeFs.closeSync,
   createWriteStream: nodeFs.createWriteStream,
   existsSync: nodeFs.existsSync,

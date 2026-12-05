@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { gitSafetyEnv, withGitSafety } from '../src/gitsafety.js';
 import { git, gitOut } from '../src/util/git.js';
-import { runTrustedShellCommand } from '../src/util/proc.js';
+import { runTrustedRepoTestCommand as runTrustedShellCommand } from '../src/util/proc.js';
 import { makeForeman, rmrf, tempDir, type Harness } from './helpers.js';
 
 let root: string;
