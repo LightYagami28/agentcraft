@@ -9,7 +9,7 @@
 // (type stripping), so `npm test` works with no install step. History is deterministic (fixed author
 // and dates) so sim runs and diffs are reproducible.
 import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
+import { fsx } from '../tools/lib/fsx.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -391,14 +391,14 @@ export function createDemo({ dir, force = false, quiet = false } = {}) {
     throw new Error(`refusing to create demo repo outside sandbox/ or the OS temp dir: ${target}`);
   }
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-  if (fs.existsSync(target)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  if (fsx.existsSync(target)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     if (!force) throw new Error(`${target} already exists (use --force to recreate)`);
     // Worktrees registered against the old repo would dangle; removing the dir is enough because
     // worktree admin data lives inside <repo>/.git/worktrees.
-    fs.rmSync(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    fsx.rmSync(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-  fs.mkdirSync(target, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  fsx.mkdirSync(target, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   git(target, ['init', '-q', '-b', 'main']);
   // a throwaway repo with its own identity: approved merges (made as "the user") never pick up
   // the real user's identity or signing setup, so unattended runs never try to sign
@@ -407,9 +407,9 @@ export function createDemo({ dir, force = false, quiet = false } = {}) {
     for (const f of step.files) {
       const p = path.join(target, f);
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-      fs.mkdirSync(path.dirname(p), { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      fsx.mkdirSync(path.dirname(p), { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-      fs.writeFileSync(p, FILES_V1[f]); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      fsx.writeFileSync(p, FILES_V1[f]); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     }
     git(target, ['add', '-A']);
     git(target, ['commit', '-q', '-m', step.msg], step.date);

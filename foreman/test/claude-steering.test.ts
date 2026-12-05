@@ -1,7 +1,7 @@
 // Steering the claude backend (fake SDK): stop really takes an agent off shift, its open
 // question is withdrawn and its task continues with another worker from the same branch; pause
 // during a question withdraws the question and resumes the job later; failed turns show `error`.
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import path from 'node:path';
 import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -72,10 +72,10 @@ async function boot(workers: string, calls: Call[], worker: Record<string, Worke
 const kitAsks: WorkerScript = async function* (o, p, aborted) {
   yield init(sid(2));
   if (p.startsWith('Your task')) {
-    fs.writeFileSync(path.join(o.cwd!, 'KIT_PARTIAL.md'), 'half-done by Kit\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    fsx.writeFileSync(path.join(o.cwd!, 'KIT_PARTIAL.md'), 'half-done by Kit\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     await Promise.race([callTool(o, 'ask_user', { question: 'Short or long output?', options: ['Short', 'Long'] }), aborted]);
   }
-  fs.appendFileSync(path.join(o.cwd!, 'README.md'), '\nversion flag (Kit)\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  fsx.appendFileSync(path.join(o.cwd!, 'README.md'), '\nversion flag (Kit)\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   await callTool(o, 'update_task', { task_id: 't1', status: 'review', summary: 'done by Kit' });
   yield ok(sid(2));
 };
@@ -84,8 +84,8 @@ const kitAsks: WorkerScript = async function* (o, p, aborted) {
 let juniperSawKitWork: boolean | undefined;
 const juniperFinishes: WorkerScript = async function* (o) {
   yield init(sid(3));
-  juniperSawKitWork = fs.existsSync(path.join(o.cwd!, 'KIT_PARTIAL.md')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
-  fs.appendFileSync(path.join(o.cwd!, 'README.md'), '\nversion flag (Juniper)\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  juniperSawKitWork = fsx.existsSync(path.join(o.cwd!, 'KIT_PARTIAL.md')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  fsx.appendFileSync(path.join(o.cwd!, 'README.md'), '\nversion flag (Juniper)\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   await callTool(o, 'update_task', { task_id: 't1', status: 'review', summary: 'finished by Juniper' });
   yield ok(sid(3));
 };

@@ -36,7 +36,7 @@
 //
 // Pure apart from realpath lookups (links that lead out of the worktree), so it can be table-tested.
 import { createHash } from 'node:crypto';
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import os from 'node:os';
 import path from 'node:path';
 import { GIT_REDIRECT_VARS } from './gitsafety.js';
@@ -182,15 +182,15 @@ function resolveIn(cwd: string, p: string, ctx?: PolicyContext): string {
 function realInside(abs: string, root: string): boolean {
   try {
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    if (!fs.existsSync(root)) return true; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    if (!fsx.existsSync(root)) return true; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     let p = abs;
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    while (!fs.existsSync(p)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    while (!fsx.existsSync(p)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       const up = path.dirname(p);
       if (up === p) return true;
       p = up;
     }
-    return isInsideOrEqual(fs.realpathSync.native(p), fs.realpathSync.native(root));
+    return isInsideOrEqual(fsx.realpathSync.native(p), fsx.realpathSync.native(root));
   } catch {
     return true;
   }
@@ -1868,7 +1868,7 @@ function localBin(tool: string, sc: SegCtx): boolean {
     for (const ext of ['', '.cmd', '.exe', '.ps1']) {
       const bin = path.join(dir, 'node_modules', '.bin', tool + ext);
       try {
-        if (fs.existsSync(bin) && realInside(bin, ctx.cwd)) return true; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+        if (fsx.existsSync(bin) && realInside(bin, ctx.cwd)) return true; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       } catch {
         /* unreadable: not installed */
       }
@@ -1883,7 +1883,7 @@ function localBin(tool: string, sc: SegCtx): boolean {
 function isDirectory(tok: string, sc: SegCtx): boolean {
   const r = resolveToken(tok, sc.vcwd, sc.env.ctx, sc.vals);
   try {
-    return r.kind === 'path' && fs.statSync(r.abs).isDirectory(); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    return r.kind === 'path' && fsx.statSync(r.abs).isDirectory(); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   } catch {
     return false;
   }

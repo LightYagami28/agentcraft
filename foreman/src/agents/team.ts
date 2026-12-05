@@ -20,7 +20,7 @@
 // the worktree busy on Windows and could still write to it) - and the old worktree's work is
 // committed on its branch. The next worker's worktree then starts from that branch.
 import type { ChildProcess } from 'node:child_process';
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import os from 'node:os';
 import path from 'node:path';
 import type { ClaudeConfig } from '../config.js';
@@ -747,7 +747,7 @@ export class TeamBackend implements Backend {
     if (branchDir !== '.' && !branchDir.split('/').includes('..')) {
       for (const d of [path.join(verified.commonDir, 'refs', 'heads', ...branchDir.split('/')), path.join(verified.commonDir, 'logs', 'refs', 'heads', ...branchDir.split('/'))]) {
         // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-        fs.mkdirSync(d, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+        fsx.mkdirSync(d, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         roots.push(d);
       }
     }

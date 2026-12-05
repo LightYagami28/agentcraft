@@ -11,7 +11,7 @@
 //   image generation and notify hooks are off for agent threads (their Codex app is untouched)
 // - commands run with the git safety environment (no push, no hooks, the agent's own identity),
 //   passed explicitly because Codex drops variables named like secrets (GIT_CONFIG_KEY_0...)
-import fs from 'node:fs';
+import { fsx } from '../../util/fsx.js';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
@@ -105,7 +105,7 @@ export class CodexEngine implements Engine {
     // get the original environment back below. The sandbox and the user's Codex home stay intact.
     const localAppData = path.join(this.fm.config.dataDir, 'codex-localappdata');
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    fs.mkdirSync(localAppData, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    fsx.mkdirSync(localAppData, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     const isolated = { ...env };
     for (const key of Object.keys(isolated)) if (key.toUpperCase() === 'LOCALAPPDATA') delete isolated[key];
     isolated.LOCALAPPDATA = localAppData;

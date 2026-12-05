@@ -7,7 +7,7 @@
 //        [--camera cam_room | --camera x,y,z,lx,ly,lz] [--every 2500] [--foreman 32878 --answer-after 8]
 // --answer-after S: answer every decision with its first option once it has been open S seconds
 // (keeps the live sim moving; waiting states stay visible for a while first).
-import fs from 'node:fs';
+import { fsx } from './lib/fsx.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DevClient } from './lib/devclient.mjs';
@@ -22,9 +22,9 @@ const prefix = args.prefix ?? 'agents_live/';
 const cam = args.camera ?? 'cam_room';
 const every = Number(args.every ?? 2500);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-fs.mkdirSync(path.join(root, 'artifacts', 'logs'), { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+fsx.mkdirSync(path.join(root, 'artifacts', 'logs'), { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
 // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-const log = fs.createWriteStream(path.join(root, 'artifacts', 'logs', `${prefix.replace(/[\\/]/g, '_')}live.jsonl`)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+const log = fsx.createWriteStream(path.join(root, 'artifacts', 'logs', `${prefix.replace(/[\\/]/g, '_')}live.jsonl`)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
 
 const dev = await DevClient.connect({ port });
 const answerAfter = args['answer-after'] != null ? Number(args['answer-after']) * 1000 : null;

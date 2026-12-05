@@ -9,13 +9,13 @@
 //        { tool, args }               call a dynamic tool (the AgentCraft team tools)
 //        { say }                      final answer text
 //        { wait }                     sleep ms (to be interrupted)
-import fs from 'node:fs';
+import { fsx } from '../../../tools/lib/fsx.mjs';
 import path from 'node:path';
 import readline from 'node:readline';
 
-const scenario = JSON.parse(fs.readFileSync(process.env.FAKE_CODEX_SCENARIO, 'utf8')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+const scenario = JSON.parse(fsx.readFileSync(process.env.FAKE_CODEX_SCENARIO, 'utf8'));
 const logFile = process.env.FAKE_CODEX_LOG;
-const log = (o) => logFile && fs.appendFileSync(logFile, `${JSON.stringify({ pid: process.pid, ...o })}\n`); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+const log = (o) => logFile && fsx.appendFileSync(logFile, `${JSON.stringify({ pid: process.pid, ...o })}\n`);
 log({ serverLocalAppData: process.env.LOCALAPPDATA });
 let nextId = 1000;
 const pending = new Map();

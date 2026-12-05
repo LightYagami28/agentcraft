@@ -17,7 +17,7 @@
 // Prints a JSON summary; exit code 1 if a shot failed (or was skipped with --strict). Stops early
 // (summary.hung) if the game hangs.
 
-import fs from 'node:fs';
+import { fsx } from './lib/fsx.mjs';
 import { DevClient, DEFAULT_PORT } from './lib/devclient.mjs';
 import { ForemanClient, DEFAULT_FOREMAN_PORT } from './lib/foremanclient.mjs';
 import { loadScene, runScene } from './lib/scene.mjs';
@@ -75,7 +75,7 @@ if (foremanPort !== null) {
 let summary;
 try {
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-  const anchorsOverride = anchorsFile ? JSON.parse(fs.readFileSync(anchorsFile, 'utf8')) : undefined; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  const anchorsOverride = anchorsFile ? JSON.parse(fsx.readFileSync(anchorsFile, 'utf8')) : undefined; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   summary = await runScene({ scene, dev, foreman, prefix, only, anchorsOverride, log, verbose: flag('--verbose') });
   if (flag('--release') && !summary.hung) await dev.request('dev.release', {}).catch(() => {});
 } finally {
@@ -84,6 +84,6 @@ try {
 }
 if (flag('--strict') && summary.counts.skipped) summary.ok = false;
 // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-if (manifest) fs.writeFileSync(manifest, JSON.stringify(summary, null, 2)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+if (manifest) fsx.writeFileSync(manifest, JSON.stringify(summary, null, 2)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
 console.log(JSON.stringify(summary, null, 2));
 process.exit(summary.ok ? 0 : 1);

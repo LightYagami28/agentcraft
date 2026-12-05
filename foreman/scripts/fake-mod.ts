@@ -15,7 +15,7 @@
 // Flags: --port N  --transcript <file>  --script <file>  --commands <file> (tailed)
 //        --auto-answer [merge,permission,question]  --auto-delay <s>  --exit-on-goal-done
 //        --quiet-logs  --no-color  --timeout <s>  --once (print snapshot and exit)
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import readline from 'node:readline';
 import WebSocket from 'ws';
 import type { Agent, Decision, DiffFile, FeedItem, Goal, MemoryEntry, Repo, ServerMessage, Task } from '../src/protocol.js';
@@ -31,7 +31,7 @@ const autoDelay = Number(flags['auto-delay'] ?? 2) * 1000;
 const transcriptPath = typeof flags.transcript === 'string' ? flags.transcript : undefined;
 // a fresh file per session (use --append-transcript to keep adding to an existing one)
 // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-const transcript = transcriptPath ? fs.createWriteStream(transcriptPath, { flags: flags['append-transcript'] ? 'a' : 'w' }) : undefined; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+const transcript = transcriptPath ? fsx.createWriteStream(transcriptPath, { flags: flags['append-transcript'] ? 'a' : 'w' }) : undefined; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
 
 // ---- output ---------------------------------------------------------------------------------
 
@@ -455,7 +455,7 @@ const enqueueCmd = (l: string) => {
 
 if (typeof flags.script === 'string') {
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-  const lines = fs.readFileSync(flags.script, 'utf8').split(/\r?\n/); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  const lines = fsx.readFileSync(flags.script, 'utf8').split(/\r?\n/); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   // give the snapshot a moment before running the script
   void waitFor((m) => m.type === 'snapshot', 30_000).then(() => lines.forEach(enqueueCmd));
 }
@@ -463,20 +463,20 @@ if (typeof flags.script === 'string') {
 if (typeof flags.commands === 'string') {
   const file = flags.commands;
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-  let pos = fs.existsSync(file) ? fs.statSync(file).size : 0; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  let pos = fsx.existsSync(file) ? fsx.statSync(file).size : 0; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   let buf = '';
   setInterval(() => {
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    if (!fs.existsSync(file)) return; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    if (!fsx.existsSync(file)) return; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    const size = fs.statSync(file).size; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    const size = fsx.statSync(file).size; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     if (size < pos) pos = 0;
     if (size === pos) return;
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    const fd = fs.openSync(file, 'r'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    const fd = fsx.openSync(file, 'r'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     const b = Buffer.alloc(size - pos);
-    fs.readSync(fd, b, 0, b.length, pos);
-    fs.closeSync(fd);
+    fsx.readSync(fd, b, 0, b.length, pos);
+    fsx.closeSync(fd);
     pos = size;
     buf += b.toString('utf8');
     const parts = buf.split(/\r?\n/);

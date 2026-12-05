@@ -2,7 +2,7 @@
 // Every patch is a find/replace (or a new file) so it is idempotent: re-applying after a Foreman
 // restart is a no-op. Patches are applied to the agent's real git worktree, so diffs, test runs
 // and merges are genuine.
-import fs from 'node:fs';
+import { fsx } from '../../util/fsx.js';
 import path from 'node:path';
 
 export type Patch = { file: string; create: string } | { file: string; find: string; replace: string };
@@ -13,9 +13,9 @@ export class PatchError extends Error {}
 export function applyPatch(root: string, p: Patch): { before: string; after: string; created: boolean; changed: boolean } {
   const file = path.join(root, p.file);
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-  const exists = fs.existsSync(file); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  const exists = fsx.existsSync(file); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-  const before = exists ? fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') : ''; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  const before = exists ? fsx.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') : ''; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   let after: string;
   if ('create' in p) {
     after = p.create;
@@ -26,9 +26,9 @@ export function applyPatch(root: string, p: Patch): { before: string; after: str
   }
   if (after === before) return { before, after, created: false, changed: false };
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-  fs.mkdirSync(path.dirname(file), { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  fsx.mkdirSync(path.dirname(file), { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-  fs.writeFileSync(file, after); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  fsx.writeFileSync(file, after); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   return { before, after, created: !exists, changed: true };
 }
 
@@ -457,13 +457,13 @@ export const T6_CLI: Patch[] = [
 export function appendReviewNote(root: string, file: string, note: string, round: number): { before: string; after: string; changed: boolean } {
   const p = path.join(root, file);
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-  const before = fs.existsSync(p) ? fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n') : ''; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  const before = fsx.existsSync(p) ? fsx.readFileSync(p, 'utf8').replace(/\r\n/g, '\n') : ''; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   const clean = note.replace(/\s+/g, ' ').trim().slice(0, 140) || 'address review feedback';
   const marker = `Review (round ${round}):`;
   if (before.includes(marker)) return { before, after: before, changed: false };
   const prefix = file.endsWith('.md') ? `<!-- ${marker} ${clean} -->` : `// ${marker} ${clean}`;
   const after = `${before.replace(/\n*$/, '\n')}${prefix}\n`;
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-  fs.writeFileSync(p, after); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  fsx.writeFileSync(p, after); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   return { before, after, changed: true };
 }

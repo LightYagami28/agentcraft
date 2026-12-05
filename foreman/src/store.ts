@@ -9,7 +9,7 @@
 //   <dir>/worktrees/<repo>/<wt> git worktrees for workers (see repos.ts)
 //
 // state.json is written atomically (temp + fsync + rename), debounced, and flushed on exit.
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import path from 'node:path';
 import type { Agent, Decision, FeedItem, Goal, LogEntry, Repo, Task } from './protocol.js';
 import { ensureDir, readJson, writeJsonAtomic } from './util/fsx.js';
@@ -76,20 +76,20 @@ function readTailLines(file: string, maxBytes: number): string[] {
   let fd: number | undefined;
   try {
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    const size = fs.statSync(file).size; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    const size = fsx.statSync(file).size; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     const len = Math.min(size, maxBytes);
     if (!len) return [];
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    fd = fs.openSync(file, 'r'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    fd = fsx.openSync(file, 'r'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     const buf = Buffer.alloc(len);
-    fs.readSync(fd, buf, 0, len, size - len);
+    fsx.readSync(fd, buf, 0, len, size - len);
     let text = buf.toString('utf8');
     if (len < size) text = text.slice(text.indexOf('\n') + 1);
     return text.split('\n').filter(Boolean);
   } catch {
     return [];
   } finally {
-    if (fd !== undefined) fs.closeSync(fd);
+    if (fd !== undefined) fsx.closeSync(fd);
   }
 }
 
@@ -147,7 +147,7 @@ export class Store {
       const bad = `${this.file}.corrupt-${Date.now()}`;
       try {
         // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-        fs.renameSync(this.file, bad); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+        fsx.renameSync(this.file, bad); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       } catch {
         /* ignore */
       }
@@ -217,20 +217,20 @@ export class Store {
     const data = entries.map((e) => JSON.stringify(e)).join('\n') + '\n';
     const bytes = Buffer.byteLength(data);
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    let size = this.logSizes.get(agentId) ?? (fs.existsSync(f) ? fs.statSync(f).size : 0); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    let size = this.logSizes.get(agentId) ?? (fsx.existsSync(f) ? fsx.statSync(f).size : 0); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     if (size > 0 && size + bytes > this.logMaxBytes) {
       // rotate: keep one previous file, so the logs never grow without bound
       try {
-        fs.rmSync(this.rotatedLogFile(agentId), { force: true });
+        fsx.rmSync(this.rotatedLogFile(agentId), { force: true });
         // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-        fs.renameSync(f, this.rotatedLogFile(agentId)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+        fsx.renameSync(f, this.rotatedLogFile(agentId)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         size = 0;
       } catch {
         /* held open elsewhere: try again on a later append */
       }
     }
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    fs.appendFileSync(f, data); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    fsx.appendFileSync(f, data); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     this.logSizes.set(agentId, size + bytes);
     tail.push(...entries);
     if (tail.length > LOG_TAIL) tail.splice(0, tail.length - LOG_TAIL);

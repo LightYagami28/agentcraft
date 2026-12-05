@@ -2,7 +2,7 @@
 // and nothing the Foreman does may push. Regression for the phase-1 verifier finding where a
 // post-commit hook in the user's repo pushed during the Foreman's commitAll.
 import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { makeForeman, rmrf, tempDir } from './helpers.js';
@@ -21,15 +21,15 @@ describe('Foreman git calls ignore repository hooks', () => {
     const repo = path.join(base, 'repo');
     const bare = path.join(base, 'remote.git');
     const marker = path.join(base, 'marker.txt').replace(/\\/g, '/');
-    fs.mkdirSync(repo, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    fsx.mkdirSync(repo, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     sh(base, ['init', '-q', '--bare', bare]);
     sh(repo, ['init', '-q', '-b', 'main']);
-    fs.writeFileSync(path.join(repo, 'README.md'), 'hi\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    fsx.writeFileSync(path.join(repo, 'README.md'), 'hi\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     sh(repo, ['add', '.']);
     sh(repo, ['-c', 'user.name=T', '-c', 'user.email=t@x', 'commit', '-q', '-m', 'init']);
     sh(repo, ['remote', 'add', 'origin', bare]);
     for (const name of ['post-commit', 'post-checkout', 'reference-transaction']) {
-      fs.writeFileSync( // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      fsx.writeFileSync( // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         path.join(repo, '.git', 'hooks', name),
         `#!/bin/sh\necho "${name}" >> "${marker}"\ngit push -q origin HEAD 2>/dev/null && echo pushed >> "${marker}"\nexit 0\n`,
         { mode: 0o755 },
@@ -40,14 +40,14 @@ describe('Foreman git calls ignore repository hooks', () => {
     try {
       const r = await h.fm.repos.add(repo);
       const w = await h.fm.repos.createWorktree(r.id, 'kit', { id: 't1', title: 'Hook test' });
-      fs.writeFileSync(path.join(w.path, 'b.txt'), 'work\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      fsx.writeFileSync(path.join(w.path, 'b.txt'), 'work\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       expect(await h.fm.repos.commitAll(r.id, w.id, 'agentcraft: t1')).toBe(true);
       await h.fm.repos.abandon(r.id, w.id);
     } finally {
       await h.fm.close();
     }
 
-    expect(fs.existsSync(marker) ? fs.readFileSync(marker, 'utf8') : '').toBe(''); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    expect(fsx.existsSync(marker) ? fsx.readFileSync(marker, 'utf8') : '').toBe(''); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     expect(sh(bare, ['for-each-ref', '--format=%(refname)']).stdout.trim()).toBe('');
   }, 60_000);
 });

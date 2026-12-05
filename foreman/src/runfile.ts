@@ -6,7 +6,7 @@
 //
 // Two Foremen on one profile would both write state.json, so a second one is refused while the
 // first is alive (pid alive AND its port answers - a reused pid alone does not count).
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import net from 'node:net';
 import path from 'node:path';
 import { readJson, writeJsonAtomic } from './util/fsx.js';
@@ -78,13 +78,13 @@ export async function claimRunFiles(home: string, dataDir: string, info: RunInfo
 /** Remove our run files; hand <home>/foreman.json to another live profile if there is one. */
 export async function releaseRunFiles(home: string, dataDir: string): Promise<void> {
   const mine = (f: string) => read(f)?.pid === process.pid;
-  if (mine(profileRunFile(dataDir))) fs.rmSync(profileRunFile(dataDir), { force: true });
+  if (mine(profileRunFile(dataDir))) fsx.rmSync(profileRunFile(dataDir), { force: true });
   if (!mine(homeRunFile(home))) return;
-  fs.rmSync(homeRunFile(home), { force: true });
+  fsx.rmSync(homeRunFile(home), { force: true });
   let next: RunInfo | undefined;
   try {
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    for (const d of fs.readdirSync(home, { withFileTypes: true })) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    for (const d of fsx.readdirSync(home, { withFileTypes: true })) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       if (!d.isDirectory()) continue;
       const r = await liveOwner(profileRunFile(path.join(home, d.name)));
       if (r && (!next || r.startedAt < next.startedAt)) next = r;

@@ -16,7 +16,7 @@
 // artifacts/shots/qa/latest.json pointing at the run). Exit 0 when no shot failed.
 
 import { spawn, execFileSync } from 'node:child_process';
-import fs from 'node:fs';
+import { fsx } from './lib/fsx.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DevClient } from './lib/devclient.mjs';
@@ -39,7 +39,7 @@ for (let i = 0; i < argv.length; i++) {
   else opt[k] = true;
 }
 if (opt.help) {
-  const lines = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split(/\r?\n/).slice(1); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  const lines = fsx.readFileSync(fileURLToPath(import.meta.url), 'utf8').split(/\r?\n/).slice(1); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   console.error(lines.slice(0, lines.findIndex((l) => !l.startsWith('//'))).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
   process.exit(0);
 }
@@ -66,7 +66,7 @@ if (!/^[A-Za-z0-9_.-]+$/.test(runId)) { log(`bad --run-id ${runId}`); process.ex
 const only = opt.only ? new Set(String(opt.only).split(',').map((s) => s.trim()).filter(Boolean)) : null;
 const outDir = path.join(ROOT, 'artifacts', 'shots', 'qa', runId);
 // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-fs.mkdirSync(outDir, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+fsx.mkdirSync(outDir, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
 const launchSummaryPath = path.join(outDir, 'launch.json');
 const gitInfo = { sha: git(['rev-parse', '--short', 'HEAD']), branch: git(['rev-parse', '--abbrev-ref', 'HEAD']), dirty: !!git(['status', '--porcelain', '--', 'mod', 'tools', 'foreman', 'assets-src']) };
 const scene = loadScene(scenePath);
@@ -84,7 +84,7 @@ function runLauncher(action, args, logFile) {
       : [path.join(TOOLS, 'unix.mjs'), action, ...args];
     const child = spawn(command, argv, { cwd: ROOT, windowsHide: true });
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    const out = fs.createWriteStream(logFile); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    const out = fsx.createWriteStream(logFile); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     const pipe = (d) => { out.write(d); process.stderr.write(String(d).replace(/^(?=.)/gm, '    ')); };
     child.stdout.on('data', pipe);
     child.stderr.on('data', pipe);
@@ -133,7 +133,7 @@ if (!opt['no-launch']) {
   log(`launching: ${windows ? 'tools/launch.ps1' : 'tools/unix.mjs launch'} ${args.join(' ')}${gameUp ? ' (game already running)' : ''}`);
   launchCode = await runLauncher('launch', gameUp ? [...args, windows ? '-NoGame' : '--no-game'] : args, path.join(outDir, 'launch.log'));
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-  try { launch = JSON.parse(fs.readFileSync(launchSummaryPath, 'utf8').replace(/^\uFEFF/, '')); } catch {} // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  try { launch = JSON.parse(fsx.readFileSync(launchSummaryPath, 'utf8').replace(/^\uFEFF/, '')); } catch {} // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   if (launchCode !== 0) {
     log(`launcher failed (exit ${launchCode}); see ${path.join(outDir, 'launch.log')}`);
     await shutdown();
@@ -214,7 +214,7 @@ function tileNote(r) {
 let previous = null;
 if (summary && only) {
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-  try { previous = JSON.parse(fs.readFileSync(path.join(outDir, 'manifest.json'), 'utf8')); } catch {} // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  try { previous = JSON.parse(fsx.readFileSync(path.join(outDir, 'manifest.json'), 'utf8')); } catch {} // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
 }
 if (summary && previous?.shots?.length) {
   const fresh = new Map(summary.shots.map((r) => [r.name, r]));
@@ -260,8 +260,8 @@ function writeManifest(extra) {
     ...extra,
   };
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-  fs.writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(m, null, 2)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
-  fs.writeFileSync(path.join(ROOT, 'artifacts', 'shots', 'qa', 'latest.json'), JSON.stringify({ runId, dir: outDir, manifest: path.join(outDir, 'manifest.json'), contactSheet: sheet?.path ?? null }, null, 2)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  fsx.writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(m, null, 2)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  fsx.writeFileSync(path.join(ROOT, 'artifacts', 'shots', 'qa', 'latest.json'), JSON.stringify({ runId, dir: outDir, manifest: path.join(outDir, 'manifest.json'), contactSheet: sheet?.path ?? null }, null, 2)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   return m;
 }
 

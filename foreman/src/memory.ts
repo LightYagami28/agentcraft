@@ -5,7 +5,7 @@
 //
 // Each file starts with a tiny front matter block (title/author/updated). Files the user drops in
 // or edits by hand are picked up too (title falls back to the first heading or the file name).
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import path from 'node:path';
 import type { Ctx } from './context.js';
 import type { MemoryEntry } from './protocol.js';
@@ -80,15 +80,15 @@ export class Memory {
     this.entries.clear();
     const load = (scope: string, d: string) => {
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-      if (!fs.existsSync(d)) return; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      if (!fsx.existsSync(d)) return; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-      for (const f of fs.readdirSync(d)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      for (const f of fsx.readdirSync(d)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         if (!f.endsWith('.md')) continue;
         const slug = f.slice(0, -3);
         if (!/^[a-z0-9-]+$/.test(slug)) continue;
         const full = path.join(d, f);
         // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-        const p = parseFile(fs.readFileSync(full, 'utf8')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+        const p = parseFile(fsx.readFileSync(full, 'utf8')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         const heading = /^#\s+(.+)$/m.exec(p.body)?.[1];
         const e: MemoryEntry = {
           id: `${scope}/${slug}`,
@@ -96,7 +96,7 @@ export class Memory {
           title: p.title || heading || slug,
           body: p.body,
           // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-          updated: p.updated ?? Math.floor(fs.statSync(full).mtimeMs), // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+          updated: p.updated ?? Math.floor(fsx.statSync(full).mtimeMs), // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         };
         if (p.author) e.author = p.author;
         this.entries.set(e.id, e);
@@ -105,7 +105,7 @@ export class Memory {
     load('shared', path.join(this.dir, 'shared'));
     const agentsDir = path.join(this.dir, 'agents');
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    for (const a of fs.existsSync(agentsDir) ? fs.readdirSync(agentsDir) : []) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    for (const a of fsx.existsSync(agentsDir) ? fsx.readdirSync(agentsDir) : []) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       if (/^[a-z0-9_-]+$/i.test(a)) load(a, path.join(agentsDir, a));
     }
   }

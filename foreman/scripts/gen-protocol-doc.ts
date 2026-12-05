@@ -1,6 +1,6 @@
 // Generates docs/protocol.md from src/protocol.ts (schemas + descriptions) and
 // src/protocol-examples.ts. Run: npm run gen:protocol-doc   (CI-style check: --check)
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { z } from 'zod';
@@ -197,13 +197,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const target = path.resolve(here, '..', '..', 'docs', 'protocol.md');
 const md = build();
 if (process.argv.includes('--check')) {
-  const cur = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : ''; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  const cur = fsx.existsSync(target) ? fsx.readFileSync(target, 'utf8') : ''; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   if (cur.replace(/\r\n/g, '\n') !== md) {
     console.error('docs/protocol.md is out of date: run npm run gen:protocol-doc');
     process.exit(1);
   }
   console.log('docs/protocol.md is up to date');
 } else {
-  fs.writeFileSync(target, md); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  fsx.writeFileSync(target, md); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   console.log(`wrote ${target} (${md.length} chars)`);
 }

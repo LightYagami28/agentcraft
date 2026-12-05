@@ -10,12 +10,12 @@
 // provides, a screen the mod does not register, a Foreman entity a template refers to.
 // It `failed` when a request errors for any other reason.
 
-import fs from 'node:fs';
+import { fsx } from './fsx.mjs';
 import path from 'node:path';
 
 export function loadScene(file) {
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-  const raw = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  const raw = JSON.parse(fsx.readFileSync(file, 'utf8').replace(/^﻿/, '')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   const scene = Array.isArray(raw) ? { shots: raw } : raw;
   scene.file = path.resolve(file);
   return scene;

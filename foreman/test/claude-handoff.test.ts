@@ -3,7 +3,7 @@
 // turn started are killed, messages that arrive after an agent's last tool call are delivered,
 // and the scheduler recovers from errors by itself.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import path from 'node:path';
 import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -109,8 +109,8 @@ async function boot(workers: string, calls: Call[], scripts: Record<string, Scri
 let juniperSawKitWork: boolean | undefined;
 const juniperFinishes: Script = async function* (o) {
   yield init(sid(3));
-  juniperSawKitWork = fs.existsSync(path.join(o.cwd!, 'KIT_PARTIAL.md')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
-  fs.appendFileSync(path.join(o.cwd!, 'README.md'), '\nversion flag (Juniper)\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  juniperSawKitWork = fsx.existsSync(path.join(o.cwd!, 'KIT_PARTIAL.md')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  fsx.appendFileSync(path.join(o.cwd!, 'README.md'), '\nversion flag (Juniper)\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   await callTool(o, 'update_task', { task_id: 't1', status: 'review', summary: 'finished by Juniper' });
   yield ok(sid(3));
 };
@@ -126,7 +126,7 @@ describe('claude backend hand-off with real processes (fake SDK)', () => {
       kids.push(child);
       onClose(() => setTimeout(() => child.kill(), 3000));
       yield init(sid(2));
-      fs.writeFileSync(path.join(o.cwd!, 'KIT_PARTIAL.md'), 'half-done by Kit\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      fsx.writeFileSync(path.join(o.cwd!, 'KIT_PARTIAL.md'), 'half-done by Kit\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       await Promise.race([callTool(o, 'ask_user', { question: 'Short or long?', options: ['Short', 'Long'] }), aborted]);
       yield ok(sid(2));
     };
@@ -150,7 +150,7 @@ describe('claude backend hand-off with real processes (fake SDK)', () => {
     expect(subject).toMatch(/work in progress \(Kit was stopped\)/);
     expect(h.events.some((e) => e.type === 'feed.add' && /Juniper continues t1 from Kit's branch/.test(e.item.text))).toBe(true);
     // the busy directory is gone once nothing holds it any more
-    await until(() => !fs.existsSync(kitWt.path), 20_000); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    await until(() => !fsx.existsSync(kitWt.path), 20_000); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     await fm.close();
   });
 
@@ -172,7 +172,7 @@ setInterval(() => {}, 1000);`;
       // what the SDK does after its grace period: kill the CLI process only (its child survives)
       onClose(() => setTimeout(() => cli?.kill(), 300));
       yield init(sid(2));
-      fs.writeFileSync(path.join(o.cwd!, 'KIT_PARTIAL.md'), 'half-done by Kit\n');
+      fsx.writeFileSync(path.join(o.cwd!, 'KIT_PARTIAL.md'), 'half-done by Kit\n');
       await Promise.race([callTool(o, 'ask_user', { question: 'Short or long?', options: ['Short', 'Long'] }), aborted]);
       yield ok(sid(2));
     };
@@ -180,8 +180,8 @@ setInterval(() => {}, 1000);`;
     const fm = h.fm;
     await fm.submitGoal('version flag');
     await until(() => fm.decisions.open().some((d) => d.kind === 'question' && d.agentId === 'kit'));
-    await until(() => fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8').length > 0); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
-    const grandchild = Number(fs.readFileSync(pidFile, 'utf8')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    await until(() => fsx.existsSync(pidFile) && fsx.readFileSync(pidFile, 'utf8').length > 0); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    const grandchild = Number(fsx.readFileSync(pidFile, 'utf8')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     pidsToCheck.push(grandchild);
     expect(pidAlive(grandchild)).toBe(true);
     await fm.agentAction('kit', 'stop');
@@ -190,7 +190,7 @@ setInterval(() => {}, 1000);`;
     expect(pidAlive(grandchild), infos.join('\n')).toBe(false);
     expect(cli!.exitCode !== null || cli!.signalCode !== null).toBe(true);
     expect(juniperSawKitWork).toBe(true);
-    await until(() => !fs.existsSync(fm.repos.findWorktree('demo-app', 'kit-t1')!.path), 20_000); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    await until(() => !fsx.existsSync(fm.repos.findWorktree('demo-app', 'kit-t1')!.path), 20_000); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     await fm.close();
   });
 
@@ -202,7 +202,7 @@ setInterval(() => {}, 1000);`;
       if (p.startsWith('Alex paused you')) {
         oldAliveWhenResumed = !!oldCli && oldCli.exitCode === null && oldCli.signalCode === null;
         yield init(sid(2));
-        fs.appendFileSync(path.join(o.cwd!, 'README.md'), '\nversion flag (Kit)\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+        fsx.appendFileSync(path.join(o.cwd!, 'README.md'), '\nversion flag (Kit)\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         await callTool(o, 'update_task', { task_id: 't1', status: 'review', summary: 'done' });
         yield ok(sid(2));
         return;
@@ -234,7 +234,7 @@ setInterval(() => {}, 1000);`;
     const kit: Script = async function* (o, p) {
       yield init(sid(2));
       if (!firstTurnDone) {
-        fs.appendFileSync(path.join(o.cwd!, 'README.md'), '\nversion flag (Kit)\n');
+        fsx.appendFileSync(path.join(o.cwd!, 'README.md'), '\nversion flag (Kit)\n');
         await callTool(o, 'update_task', { task_id: 't1', status: 'review', summary: 'done' });
         // the last agentcraft tool call is behind us; the user writes now, then the turn ends
         await gate;
@@ -269,7 +269,7 @@ setInterval(() => {}, 1000);`;
       await callTool(o, 'ask_user', { question: 'Short or long output?', options: ['Short', 'Long'] });
       const a = h.fm.agent('kit')!;
       stateAfterAnswer = { state: a.state, station: a.station };
-      fs.writeFileSync(path.join(o.cwd!, 'KIT_PARTIAL.md'), 'half-done by Kit\n');
+      fsx.writeFileSync(path.join(o.cwd!, 'KIT_PARTIAL.md'), 'half-done by Kit\n');
       await aborted.catch(() => undefined); // still working when the user stops Kit
       yield ok(sid(2));
     };
@@ -278,7 +278,7 @@ setInterval(() => {}, 1000);`;
     await fm.submitGoal('version flag');
     await until(() => fm.decisions.open().some((d) => d.kind === 'question' && d.agentId === 'kit'));
     await fm.answerDecision(fm.decisions.open().find((d) => d.kind === 'question')!.id, 'Long', 'with the package name');
-    await until(() => fs.existsSync(path.join(fm.repos.findWorktree('demo-app', 'kit-t1')!.path, 'KIT_PARTIAL.md'))); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    await until(() => fsx.existsSync(path.join(fm.repos.findWorktree('demo-app', 'kit-t1')!.path, 'KIT_PARTIAL.md'))); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     expect(stateAfterAnswer).toEqual({ state: 'thinking', station: 'desk' });
     await fm.agentAction('kit', 'stop');
     await until(() => calls.some((c) => c.agent === 'juniper'), 30_000);
@@ -345,7 +345,7 @@ setInterval(() => {}, 1000);`;
     const calls: Call[] = [];
     const kit: Script = async function* (o) {
       yield init(sid(2));
-      fs.appendFileSync(path.join(o.cwd!, 'README.md'), '\nversion flag (Kit)\n');
+      fsx.appendFileSync(path.join(o.cwd!, 'README.md'), '\nversion flag (Kit)\n');
       await callTool(o, 'update_task', { task_id: 't1', status: 'review', summary: 'done' });
       yield ok(sid(2));
     };

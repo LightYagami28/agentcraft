@@ -1,6 +1,6 @@
 // The git safety environment really stops pushes, wherever they hide (a script, node -e, an
 // explicit pushurl, send-pack, a CI test script), and CI timeouts kill the whole process tree.
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { gitSafetyEnv, withGitSafety } from '../src/gitsafety.js';
@@ -21,7 +21,7 @@ beforeAll(async () => {
   work = path.join(root, 'work');
   await git(root, ['init', '-q', '--bare', remote]);
   await git(root, ['init', '-q', '-b', 'main', work]);
-  fs.writeFileSync(path.join(work, 'a.txt'), 'a\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+  fsx.writeFileSync(path.join(work, 'a.txt'), 'a\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
   await git(work, ['add', '-A']);
   await git(work, ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init']);
   await git(work, ['remote', 'add', 'origin', remote.replace(/\\/g, '/')]);
@@ -55,7 +55,7 @@ describe('git safety env', () => {
   });
 
   it('local git still works (status, log, commit, branch)', async () => {
-    fs.writeFileSync(path.join(work, 'b.txt'), 'b\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    fsx.writeFileSync(path.join(work, 'b.txt'), 'b\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     for (const cmd of ['git status --short', 'git log --oneline -1', 'git add -A', 'git -c user.name=t -c user.email=t@t commit -qm b', 'git branch topic']) {
       const r = await sh(cmd);
       expect(r.code, `${cmd}: ${r.stderr}`).toBe(0);
@@ -74,23 +74,23 @@ describe('git safety env', () => {
     // the repo's own config signs every commit with a (fake, always-working) gpg: like the user's
     // global commit.gpgsign=true
     const signer = path.join(root, 'fake-gpg.sh');
-    fs.writeFileSync(signer, ['#!/bin/sh', 'cat >/dev/null', 'echo "" >&2', 'echo "[GNUPG:] SIG_CREATED D 1 8 00 0 0" >&2', 'echo "-----BEGIN PGP SIGNATURE-----"', 'echo "ZmFrZQ=="', 'echo "-----END PGP SIGNATURE-----"', ''].join('\n')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
-    fs.chmodSync(signer, 0o755); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    fsx.writeFileSync(signer, ['#!/bin/sh', 'cat >/dev/null', 'echo "" >&2', 'echo "[GNUPG:] SIG_CREATED D 1 8 00 0 0" >&2', 'echo "-----BEGIN PGP SIGNATURE-----"', 'echo "ZmFrZQ=="', 'echo "-----END PGP SIGNATURE-----"', ''].join('\n')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    fsx.chmodSync(signer, 0o755); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     for (const [k, v] of [['commit.gpgsign', 'true'], ['gpg.format', 'openpgp'], ['gpg.program', signer.split(path.sep).join('/')], ['user.signingkey', 'TESTKEY']]) await git(work, ['config', '--local', k!, v!]);
     const id = '-c user.name=t -c user.email=t@t';
     try {
       // control: without the agent env the commit IS signed
-      fs.writeFileSync(path.join(work, 'sign.txt'), 'control\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      fsx.writeFileSync(path.join(work, 'sign.txt'), 'control\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       const control = await sh(`git add -A && git ${id} commit -qm control`, { ...process.env, GIT_TERMINAL_PROMPT: '0' });
       expect(control.code, control.stderr).toBe(0);
       expect(await gitOut(work, ['cat-file', 'commit', 'HEAD'])).toMatch(/gpgsig -----BEGIN PGP SIGNATURE-----/);
       // with it: not signed
-      fs.writeFileSync(path.join(work, 'sign.txt'), 'agent\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      fsx.writeFileSync(path.join(work, 'sign.txt'), 'agent\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       const plain = await sh(`git add -A && git ${id} commit -qm unsigned`);
       expect(plain.code, plain.stderr).toBe(0);
       expect(await gitOut(work, ['cat-file', 'commit', 'HEAD'])).not.toMatch(/gpgsig/);
       // an explicit -S runs the disabled signing program and fails: nothing is committed
-      fs.writeFileSync(path.join(work, 'sign.txt'), 'forced\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      fsx.writeFileSync(path.join(work, 'sign.txt'), 'forced\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       const head = await gitOut(work, ['rev-parse', 'HEAD']);
       const forced = await sh(`git ${id} commit -qam forced -S`);
       expect(forced.code).not.toBe(0);
@@ -103,7 +103,7 @@ describe('git safety env', () => {
 
   it('git does not walk up out of the agent cwd (a removed .git link does not reach an enclosing repo)', async () => {
     const inner = path.join(work, 'nested', 'wt');
-    fs.mkdirSync(inner, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    fsx.mkdirSync(inner, { recursive: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     const env = withGitSafety(process.env, {}, { ceiling: path.dirname(inner) });
     const without = await runTrustedShellCommand('git rev-parse --show-toplevel', { cwd: inner, env: withGitSafety(process.env), timeoutMs: 30_000 });
     expect(without.code).toBe(0); // control: git finds the enclosing repo
@@ -137,7 +137,7 @@ describe('CI runs with the git safety env', () => {
   });
 
   it('a git push inside the test script fails and nothing reaches the remote', async () => {
-    fs.writeFileSync(path.join(work, 'package.json'), JSON.stringify({ name: 'x', scripts: { test: 'git push origin HEAD:refs/heads/ci-leak' } })); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    fsx.writeFileSync(path.join(work, 'package.json'), JSON.stringify({ name: 'x', scripts: { test: 'git push origin HEAD:refs/heads/ci-leak' } })); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     await git(work, ['add', '-A']);
     await git(work, ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'test script']);
     const r = await h.fm.repos.add(work);
@@ -148,7 +148,7 @@ describe('CI runs with the git safety env', () => {
 
   it('a CI timeout kills the whole process tree, not just the shell', async () => {
     const script = path.join(root, 'tree.cjs');
-    fs.writeFileSync( // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    fsx.writeFileSync( // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       script,
       "const { spawn } = require('child_process');\nconst c = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { stdio: 'inherit' });\nconsole.log('GRANDCHILD ' + c.pid);\nsetTimeout(() => {}, 120000);\n",
     );

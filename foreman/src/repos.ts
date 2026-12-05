@@ -13,7 +13,7 @@
 //  - removing a finished worktree's directory never fails an operation (busy dirs are retried
 //    later) and never deletes anything outside the worktree root
 import { randomUUID } from 'node:crypto';
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import os from 'node:os';
 import path from 'node:path';
 import type { Ctx } from './context.js';
@@ -113,7 +113,7 @@ const TAMPERED = 'AgentCraft will not run git in worktree';
 /** Real path (8.3 names, links, case) when it exists, else the resolved path. */
 function realPath(p: string): string {
   try {
-    return fs.realpathSync.native(p);
+    return fsx.realpathSync.native(p);
   } catch {
     return path.resolve(p);
   }
@@ -213,7 +213,7 @@ export class RepoManager {
   async add(p: string): Promise<Repo> {
     const abs = path.resolve(p.replace(/^~(?=$|[\\/])/, os.homedir()));
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    if (!fs.existsSync(abs)) throw new RepoError(`path does not exist: ${abs}`, 'not_found'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    if (!fsx.existsSync(abs)) throw new RepoError(`path does not exist: ${abs}`, 'not_found'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     const top = await git(abs, ['rev-parse', '--show-toplevel'], { allowFail: true });
     if (top.code !== 0) throw new RepoError(`not a git repository: ${abs}`, 'not_git');
     const root = path.resolve(top.stdout.trim());
@@ -221,7 +221,7 @@ export class RepoManager {
     // repo silently would make it the merge target (e.g. a new folder under a project)
     const real = (p: string) => {
       try {
-        return path.resolve(fs.realpathSync.native(p)).toLowerCase();
+        return path.resolve(fsx.realpathSync.native(p)).toLowerCase();
       } catch {
         return path.resolve(p).toLowerCase();
       }
@@ -283,7 +283,7 @@ export class RepoManager {
   async pollStatus(repoId: string): Promise<boolean> {
     const r = this.get(repoId);
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    if (!r || !fs.existsSync(r.path)) return false; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    if (!r || !fsx.existsSync(r.path)) return false; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     const h = await git(r.path, ['rev-parse', '--short', `refs/heads/${r.branch}`], { allowFail: true });
     const head = h.code === 0 ? h.stdout.trim() : r.head;
     const dirty = await this.isDirty(r.path);
@@ -351,29 +351,29 @@ export class RepoManager {
     const id = `${agentId}-${task.id}`;
     const existing = r.worktrees.find((w) => w.id === id);
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    if (existing && existing.status === 'active' && fs.existsSync(existing.path)) return existing; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    if (existing && existing.status === 'active' && fsx.existsSync(existing.path)) return existing; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     let branch = existing?.branch ?? this.branchName(agentId, task.id, task.title);
     let wtPath = path.join(this.worktreeRoot, r.id, id);
     ensureDir(path.dirname(wtPath));
     await git(r.path, ['worktree', 'prune'], { allowFail: true });
     const known = async (p: string) => (await listWorktrees(r.path)).some((e) => path.resolve(e.path).toLowerCase() === path.resolve(p).toLowerCase());
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    if (fs.existsSync(wtPath) && !(await known(wtPath))) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    if (fsx.existsSync(wtPath) && !(await known(wtPath))) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       // stale directory (crash, or still busy when it was abandoned): remove it, or if something
       // still holds it, use a fresh directory next to it
       try {
         // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-        fs.rmSync(wtPath, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+        fsx.rmSync(wtPath, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       } catch (e) {
         let n = 2;
         // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-        while (fs.existsSync(`${wtPath}-${n}`) && n < 50) n++; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+        while (fsx.existsSync(`${wtPath}-${n}`) && n < 50) n++; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         this.ctx.log.warn(`${wtPath} is busy (${(e as NodeJS.ErrnoException).code ?? (e as Error).message}); using ${wtPath}-${n}`);
         wtPath = `${wtPath}-${n}`;
       }
     }
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    if (!fs.existsSync(wtPath)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    if (!fsx.existsSync(wtPath)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       const exists = async (b: string) => (await git(r.path, ['rev-parse', '--verify', '--quiet', `refs/heads/${b}`], { allowFail: true })).code === 0;
       let branchExists = await exists(branch);
       if (startPoint && branchExists && branch !== startPoint) {
@@ -416,7 +416,7 @@ export class RepoManager {
 
   private async updateWorktreeStats(r: Repo, w: Worktree): Promise<void> {
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    if (!fs.existsSync(w.path)) return; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    if (!fsx.existsSync(w.path)) return; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     const ahead = await git(w.path, ['rev-list', '--count', `${w.base}..HEAD`], { allowFail: true });
     w.ahead = ahead.code === 0 ? Number(ahead.stdout.trim()) || 0 : 0;
     const d = await this.rawWorkingDiff(r, w, ['--numstat']);
@@ -451,9 +451,9 @@ export class RepoManager {
       return res.stdout;
     } finally {
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-      fs.rmSync(tmpIndex, { force: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      fsx.rmSync(tmpIndex, { force: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-      fs.rmSync(`${tmpIndex}.lock`, { force: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      fsx.rmSync(`${tmpIndex}.lock`, { force: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     }
   }
 
@@ -462,7 +462,7 @@ export class RepoManager {
     const w = this.requireWorktree(repoId, worktreeId);
     let text: string;
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    if (w.status === 'active' && fs.existsSync(w.path)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    if (w.status === 'active' && fsx.existsSync(w.path)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       const v = await this.verifyWorktreeGit(r, w);
       if (!v.ok) throw new RepoError(`cannot show the diff of ${w.id}: ${v.reason}`, 'refused');
       text = await this.rawWorkingDiff(r, w, []);
@@ -483,7 +483,7 @@ export class RepoManager {
    */
   async verifyWorktreeGit(r: Repo, w: Worktree): Promise<{ ok: true; head: string; gitDir: string; commonDir: string } | { ok: false; reason: string }> {
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    if (!fs.existsSync(w.path)) return { ok: false, reason: `${w.path} does not exist` }; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    if (!fsx.existsSync(w.path)) return { ok: false, reason: `${w.path} does not exist` }; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     const res = await git(w.path, ['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir', '--show-toplevel'], { allowFail: true });
     if (res.code !== 0) return { ok: false, reason: `git finds no repository at ${w.path} (its .git link is missing or broken)` };
     const [gitDir = '', commonDir = '', top = ''] = res.stdout.trim().split(/\r?\n/);
@@ -496,7 +496,7 @@ export class RepoManager {
     let back = '';
     try {
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-      back = fs.readFileSync(path.join(gitDir, 'gitdir'), 'utf8').trim(); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      back = fsx.readFileSync(path.join(gitDir, 'gitdir'), 'utf8').trim(); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     } catch {
       /* checked below */
     }
@@ -542,9 +542,9 @@ export class RepoManager {
       return true;
     } finally {
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-      fs.rmSync(tmpIndex, { force: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      fsx.rmSync(tmpIndex, { force: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-      fs.rmSync(`${tmpIndex}.lock`, { force: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      fsx.rmSync(`${tmpIndex}.lock`, { force: true }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     }
   }
 
@@ -690,20 +690,20 @@ export class RepoManager {
     for (let i = 0; i < attempts; i++) {
       if (i > 0) await new Promise((res) => setTimeout(res, 250 * 2 ** Math.min(i - 1, 3)));
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-      if (fs.existsSync(w.path)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      if (fsx.existsSync(w.path)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         const res = await git(r.path, ['worktree', 'remove', '--force', w.path], { allowFail: true });
         // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-        if (res.code !== 0 && fs.existsSync(w.path)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+        if (res.code !== 0 && fsx.existsSync(w.path)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
           try {
             // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-            fs.rmSync(w.path, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+            fsx.rmSync(w.path, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 }); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
           } catch (e) {
             lastError = (e as NodeJS.ErrnoException).code ?? (e as Error).message;
           }
         }
       }
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-      if (!fs.existsSync(w.path)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      if (!fsx.existsSync(w.path)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         await git(r.path, ['worktree', 'prune'], { allowFail: true });
         const meta = this.ctx.store.data.worktreeMeta[key];
         if (meta?.pendingRemoval) {
@@ -758,21 +758,21 @@ export class RepoManager {
   detectTestCommand(dir: string): string | undefined {
     const pkg = path.join(dir, 'package.json');
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    if (fs.existsSync(pkg)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    if (fsx.existsSync(pkg)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       try {
         // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-        const j = JSON.parse(fs.readFileSync(pkg, 'utf8')) as { scripts?: Record<string, string> }; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+        const j = JSON.parse(fsx.readFileSync(pkg, 'utf8')) as { scripts?: Record<string, string> }; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         if (j.scripts?.test && !/no test specified/.test(j.scripts.test)) return 'npm test --silent';
       } catch {
         /* ignore */
       }
     }
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    if (fs.existsSync(path.join(dir, 'Cargo.toml'))) return 'cargo test'; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    if (fsx.existsSync(path.join(dir, 'Cargo.toml'))) return 'cargo test'; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    if (fs.existsSync(path.join(dir, 'go.mod'))) return 'go test ./...'; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    if (fsx.existsSync(path.join(dir, 'go.mod'))) return 'go test ./...'; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    if (fs.existsSync(path.join(dir, 'pyproject.toml')) || fs.existsSync(path.join(dir, 'pytest.ini'))) return 'python -m pytest -q'; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    if (fsx.existsSync(path.join(dir, 'pyproject.toml')) || fsx.existsSync(path.join(dir, 'pytest.ini'))) return 'python -m pytest -q'; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     return undefined;
   }
 }

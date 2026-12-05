@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { fsx } from '../lib/fsx.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 import { contactSheet, COLORS } from '../lib/contactsheet.mjs';
 
 test('contact sheet: grid size, scaled thumbnails, placeholder tiles', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-sheet-'));
+  const dir = fsx.mkdtempSync(path.join(os.tmpdir(), 'ac-sheet-'));
   try {
     // a 192x108 "shot": left half red, right half blue
     const img = new PNG({ width: 192, height: 108 });
@@ -16,7 +16,7 @@ test('contact sheet: grid size, scaled thumbnails, placeholder tiles', () => {
       img.data[i] = x < 96 ? 220 : 10; img.data[i + 1] = 10; img.data[i + 2] = x < 96 ? 10 : 220; img.data[i + 3] = 255;
     }
     const shot = path.join(dir, 'a.png');
-    fs.writeFileSync(shot, PNG.sync.write(img)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    fsx.writeFileSync(shot, PNG.sync.write(img)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     const out = path.join(dir, 'sheet.png');
     const res = contactSheet({
       out,
@@ -30,7 +30,7 @@ test('contact sheet: grid size, scaled thumbnails, placeholder tiles', () => {
         { name: 'qa03_z', status: 'failed', note: 'dev.camera failed' },
       ],
     });
-    const sheet = PNG.sync.read(fs.readFileSync(out)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    const sheet = PNG.sync.read(fsx.readFileSync(out)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     assert.equal(sheet.width, res.width);
     assert.equal(sheet.width, 16 + 2 * (320 + 16));
     assert.equal(sheet.height, 76 + 2 * (180 + 52 + 16) + 16);
@@ -41,6 +41,6 @@ test('contact sheet: grid size, scaled thumbnails, placeholder tiles', () => {
     // background is Ink
     assert.deepEqual(px(2, sheet.height - 2), COLORS.bg);
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    fsx.rmSync(dir, { recursive: true, force: true });
   }
 });

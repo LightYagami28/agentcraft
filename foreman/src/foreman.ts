@@ -1,7 +1,7 @@
 // Foreman core: owns all state, composes the subsystems, applies user intents and exposes the
 // primitives backends (sim / claude) use to drive agents. Transport-agnostic: the WS server feeds
 // it ClientMessages and subscribes to outbound protocol messages.
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import path from 'node:path';
 import { MessageBus } from './bus.js';
 import { loadCast, type CastMember } from './cast.js';
@@ -632,7 +632,7 @@ export class Foreman {
     }
     for (const r of this.repos.list()) {
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-      if (!fs.existsSync(r.path)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      if (!fsx.existsSync(r.path)) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         this.log.warn(`repo ${r.id} path is gone: ${r.path}`);
         continue;
       }

@@ -1,7 +1,7 @@
 // SimDirector: the primitives the scripted scenario uses. Every primitive acts on real state:
 // real worktrees, real file edits, real `npm test` runs, real decisions and merges. Only the
 // "thinking" (which edit to make next) is scripted.
-import fs from 'node:fs';
+import { fsx } from '../../util/fsx.js';
 import os from 'node:os';
 import path from 'node:path';
 import type { SimConfig } from '../../config.js';
@@ -156,7 +156,7 @@ export class SimDirector {
     await this.sleep(ms / 2);
     const p = path.join(root, file);
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    const text = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : ''; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    const text = fsx.existsSync(p) ? fsx.readFileSync(p, 'utf8') : ''; // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     const lines = text ? text.replace(/\n$/, '').split('\n').length : 0;
     const exports = [...text.matchAll(/^export (?:function|interface|const|type) (\w+)/gm)].map((m) => m[1]).slice(0, 5);
     this.log(agentId, 'result', `${lines} lines${exports.length ? ` - exports ${exports.join(', ')}` : ''}`);
@@ -166,7 +166,7 @@ export class SimDirector {
 
   private walk(root: string, dir: string, out: string[]): void {
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-    for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    for (const e of fsx.readdirSync(path.join(root, dir), { withFileTypes: true })) { // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       if (e.name === 'node_modules' || e.name === '.git') continue;
       const rel = dir ? `${dir}/${e.name}` : e.name;
       if (e.isDirectory()) this.walk(root, rel, out);
@@ -198,7 +198,7 @@ export class SimDirector {
     const fileSet = new Set<string>();
     for (const f of files.filter((x) => /\.(ts|md|json)$/.test(x)).sort()) {
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- dynamic path is intentional and constrained by caller/workspace boundary
-      const lines = fs.readFileSync(path.join(root, f), 'utf8').split('\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+      const lines = fsx.readFileSync(path.join(root, f), 'utf8').split('\n'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
       lines.forEach((l, i) => {
         if (re.test(l)) {
           count++;
@@ -258,7 +258,7 @@ export class SimDirector {
 
   /** Run the real CLI on the main checkout (temp notes file), one Bash call per command. */
   async cli(agentId: string, ...commands: string[][]): Promise<void> {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pocket-notes-smoke-'));
+    const tmp = fsx.mkdtempSync(path.join(os.tmpdir(), 'pocket-notes-smoke-'));
     const env = { ...process.env, NOTES_FILE: path.join(tmp, 'notes.json'), NO_COLOR: '1' };
     try {
       for (const args of commands) {
@@ -269,7 +269,7 @@ export class SimDirector {
         await this.sleep(600);
       }
     } finally {
-      fs.rmSync(tmp, { recursive: true, force: true });
+      fsx.rmSync(tmp, { recursive: true, force: true });
     }
   }
 

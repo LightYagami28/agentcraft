@@ -3,7 +3,7 @@
 // and resolve, and the task comes back through CI + review with a fresh merge decision.
 // Fake SDK like claude-backend.test.ts: the real tools, worktrees, CI, merges; no API calls.
 import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
+import { fsx } from '../src/util/fsx.js';
 import path from 'node:path';
 import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -62,7 +62,7 @@ function fakeQuery() {
         }
         expect(merged).toBe(false); // it really conflicts
         const mainSrc = execFileSync('git', ['show', `${m![1]}:src/cli.ts`], { cwd, env: gitEnv, encoding: 'utf8' });
-        fs.writeFileSync(cli, addHelp(mainSrc, 'notes stats             show counts')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+        fsx.writeFileSync(cli, addHelp(mainSrc, 'notes stats             show counts')); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         execFileSync('git', ['add', 'src/cli.ts'], { cwd, env: gitEnv });
         execFileSync('git', ['commit', '--no-edit', '-q'], { cwd, env: gitEnv });
         conflictGitOk = true;
@@ -75,7 +75,7 @@ function fakeQuery() {
         const s = sid(agent === 'kit' ? '2001' : '3001');
         yield init(s);
         const line = agent === 'kit' ? 'notes export --format md|json  export notes' : 'notes stats             show counts';
-        fs.writeFileSync(cli, addHelp(fs.readFileSync(cli, 'utf8'), line)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+        fsx.writeFileSync(cli, addHelp(fsx.readFileSync(cli, 'utf8'), line)); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
         await callTool(opts, 'update_task', { task_id: task, status: 'review', summary: `${agent}: help line added` });
         yield result(s, 'implemented');
         return;
@@ -141,7 +141,7 @@ describe('claude backend: approved merge that conflicts with main', () => {
     const m3 = fm.decisions.open().find((d) => d.kind === 'merge' && d.taskId === 't2')!;
     await fm.answerDecision(m3.id, 'Merge');
     expect(fm.tasks.get('t2')!.status).toBe('done');
-    const cli = fs.readFileSync(path.join(repoPath, 'src', 'cli.ts'), 'utf8'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
+    const cli = fsx.readFileSync(path.join(repoPath, 'src', 'cli.ts'), 'utf8'); // nosemgrep -- dynamic path is intentional and constrained by caller/workspace boundary
     expect(cli).toContain('notes export --format md|json');
     expect(cli).toContain('notes stats');
     expect(cli).not.toMatch(/^(<<<<<<<|>>>>>>>|=======)/m);

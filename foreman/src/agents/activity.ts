@@ -19,9 +19,30 @@ export interface Activity {
   label: string;
 }
 
-export const TEST_CMD_RE =
-  // eslint-disable-next-line security/detect-unsafe-regex -- anchored/bounded regex; no catastrophic backtracking on expected input
-  /(^|[\s;&|(])((npm|pnpm|yarn|bun)\s+(run\s+)?test\b|npx\s+(vitest|jest|mocha)\b|vitest\b|jest\b|pytest\b|go\s+test\b|cargo\s+test\b|node\s+--test\b|dotnet\s+test\b|mvn\s+test\b|gradlew?\s+test\b|python\s+-m\s+(pytest|unittest)\b|tsc\b.*--noEmit)/;
+/** True when `token` is `base`, or starts with it followed by a non-word character (`test:unit`, `vitest\b`). */
+function wordIs(token: string, base: string): boolean {
+  if (!token.startsWith(base)) return false;
+  const next = token[base.length];
+  return next === undefined || !/[a-z0-9_]/i.test(next);
+}
+
+/** Test commands of the usual runners, matched token by token (no regex). */
+export function isTestCommand(cmd: string): boolean {
+  const toks = cmd.toLowerCase().split(/[\s;&|()]+/).filter(Boolean);
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i]!;
+    const next = toks[i + 1];
+    const third = toks[i + 2];
+    if ((t === 'npm' || t === 'pnpm' || t === 'yarn' || t === 'bun') && next && (wordIs(next, 'test') || (next === 'run' && third !== undefined && wordIs(third, 'test')))) return true;
+    if ((t === 'npx' || t === 'pnpx') && next && (wordIs(next, 'vitest') || wordIs(next, 'jest') || wordIs(next, 'mocha'))) return true;
+    if (wordIs(t, 'vitest') || wordIs(t, 'jest') || wordIs(t, 'pytest')) return true;
+    if ((t === 'go' || t === 'cargo' || t === 'dotnet' || t === 'mvn' || t === 'gradle' || t === 'gradlew') && next && wordIs(next, 'test')) return true;
+    if (t === 'node' && next === '--test') return true;
+    if (t === 'python' && next === '-m' && third && (wordIs(third, 'pytest') || wordIs(third, 'unittest'))) return true;
+    if (wordIs(t, 'tsc') && toks.slice(i + 1).includes('--noemit')) return true;
+  }
+  return false;
+}
 
 function short(p: string): string {
   const parts = p.replace(/\\/g, '/').split('/').filter(Boolean);
@@ -66,7 +87,7 @@ export function toolActivity(tool: string, input: Record<string, unknown>, cwd?:
     case 'Bash':
     case 'PowerShell': {
       const cmd = (str(input.command) ?? '').replace(/\s+/g, ' ').trim();
-      if (TEST_CMD_RE.test(cmd)) return { state: 'testing', station: 'testbench', activity: `testing: ${cmd.slice(0, 32)}`, label: `$ ${cmd}` };
+      if (isTestCommand(cmd)) return { state: 'testing', station: 'testbench', activity: `testing: ${cmd.slice(0, 32)}`, label: `$ ${cmd}` };
       return { state: 'running', station: 'terminal', activity: `$ ${cmd.slice(0, 40)}`, label: `$ ${cmd}` };
     }
     case 'WebFetch':
