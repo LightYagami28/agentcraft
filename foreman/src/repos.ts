@@ -70,7 +70,7 @@ export interface TestResult {
 export function parseTestOutput(text: string): { failures: string[]; summary?: string } {
   const failures: string[] = [];
   for (const m of text.matchAll(/^not ok \d+ - (.+)$/gm)) {
-    const name = m[1]!.replace(/\\#/g, '#').replace(/\s+#\s*(TODO|SKIP).*$/i, '').trim();
+    const name = m[1]?.replace(/\\#/g, '#').replace(/\s+#\s*(TODO|SKIP).*$/i, '').trim();
     if (name) failures.push(name);
   }
   if (!failures.length) {
